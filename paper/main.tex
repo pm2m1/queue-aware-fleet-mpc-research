@@ -1,0 +1,190 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\ci}[2]{[#1,\,#2]}
+
+\begin{document}
+
+\title{When Look-Ahead Hurts Riders: Abandonment-Aware Stochastic MPC and Dual-Price Decentralisation for Mobility-on-Demand under Demand Shocks}
+
+\author{\IEEEauthorblockN{Parth Mishra}
+\IEEEauthorblockA{National Institute of Technology Warangal, India}}
+
+\maketitle
+
+\begin{abstract}
+Autonomous mobility-on-demand (AMoD) fleets reposition vehicles before demand arrives, and look-ahead controllers do this well for profit. We show that under unannounced demand shocks, look-ahead alone can hurt riders: in a surge, a change-detecting stochastic model predictive controller (MPC) loses 10.1\% more riders than a myopic reactive rule while earning 19.7\% more. On paired episodes, look-ahead explains 98\% of our controller's profit gain over that rule but only 17\% of its gain in riders served. We close the gap with an abandonment-aware time-expanded linear program that carries a fluid backlog of waiting riders with geometric retention, scenario forecasts weighted by a likelihood-ratio confidence in each detected shift, and a wait cost. On RL4AMOD's calibrated Brooklyn network (50 fresh seeds $\times$ 8 shock regimes, pre-registered) it cuts riders lost by 16.5\% at +0.30\% profit; in Shenzhen by 8.6\% at +1.32\%; and on 8 recorded NYC evenings replayed from TLC trip records by 16.1\% at +0.13\%. Against RL4AMOD's published SAC-GNN agent, in that agent's own setting, it loses 20.7\% fewer riders and earns 7.7\% more, and against a SAC-GNN we retrained for Shenzhen 35.2\% fewer and 10.0\% more. We prove that geometric retention is the exact conditional mean of exponential patience under any serving rule and fails for deadline patience; a crossed experiment, a fleet-size sweep and a pre-registered reverse test in a second city show that a deadline-aware cohort planner wins only when riders have hard deadlines and the fleet has slack, while planning as if nobody waits loses about 25\% more riders in both cities. Finally, dual-price zone agents that consult a coordinator on 34\% of steps keep 99.1\% of central profit, and a stale-dual bound explains why demand alarms, not vehicle drift, should trigger re-synchronisation.
+\end{abstract}
+
+\section{Introduction}
+Empty vehicles in the wrong place cost ride-hailing and robotaxi fleets both money and riders. Model predictive control (MPC) over a time-expanded network is the standard remedy~\cite{iglesias2018,tsao2018}, stochastic variants plan against forecast scenarios~\cite{tsao2018}, and learned graph policies now match or beat MPC on benchmarks~\cite{tresca2025,jungel2026}. These controllers are usually judged on profit, in a world where an unserved request vanishes at once. Real riders wait and some give up, and demand shifts without warning when a stadium empties or a subway line fails.
+
+In that setting look-ahead and rider outcomes pull apart. A change-detecting stochastic MPC beats a myopic reactive rule by 19.7\% in profit during a surge, yet loses 10.1\% \emph{more} riders (Sec.~\ref{sec:attr}): it chases the profitable requests it forecasts and leaves the backlog of waiting riders unpriced. Tresca et al.\ report the same symptom without explaining it: their forecast MPC's mean wait is 281\,s against 133\,s for graph RL~\cite{tresca2025}.
+
+\textbf{Contributions.} All confirmatory tests are pre-registered (arms, endpoint, decision rule and fresh seeds frozen by hash before running).
+\begin{enumerate}
+\item \emph{Attribution.} Look-ahead explains 98\% of our controller's profit gain over a reactive rule but only 17\%~\ci{12}{21} of its riders-served gain; the rest comes from modelling waiting riders.
+\item \emph{Abandonment-aware stochastic MPC} with a fluid rider backlog, geometric retention and a wait cost, fed by CUSUM shift detection with a likelihood-ratio confidence weight. It cuts riders lost by 16.5\% on 50 fresh Brooklyn seeds and by 16.1\% on 8 recorded NYC evenings at no profit cost, and beats RL4AMOD's published SAC-GNN and three retrained SAC/A2C-GNN agents in their own setting.
+\item \emph{When the waiting model matters.} Geometric retention is exact in conditional mean for exponential patience and fails for deadline patience; a crossed experiment (planner $\times$ rider world $\times$ city) and a fleet sweep show the cohort model wins only with hard deadlines \emph{and} fleet slack.
+\item \emph{Dual-price decentralisation.} Zone agents price decisions with the central LP's duals and call the coordinator on demand alarms, keeping 98.2--99.1\% of central profit on 34\% of steps; a stale-dual bound shows why.
+\end{enumerate}
+
+\textbf{Related work.} Table~\ref{tab:rw} places this paper against the closest work. Waiting riders inside the planner~\cite{iglesias2018,tsao2018,zhang2026}, learned graph policies~\cite{tresca2025,jungel2026} and change detection for fleets~\cite{haliem2021} are not new. None reports the attribution of profit and rider gains between look-ahead and the waiting model, a crossed test of waiting models, or dual-price zone agents with an event-triggered coordinator. Price signals for closed vehicle networks go back to Adelman~\cite{adelman2007}, with static Lagrangian prices~\cite{balseiro2021}, queue-length prices~\cite{kanoria2024} and threshold-triggered dual exchange among car-sharing operators~\cite{hayashi2022}.
+
+\begin{table}[t]
+\caption{Closest prior work}\label{tab:rw}
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabularx}{\columnwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Work & Riders wait in planner & Shocks & Learned / decentral.\\
+\midrule
+\cite{iglesias2018} & Queue, heuristic cost & Forecast MPC & No\\
+\cite{tsao2018} & Queue in SMPC & Scenarios & No\\
+\cite{tresca2025} & Fixed $\tau_{\max}$ & One shift & SAC/A2C-GNN\\
+\cite{jungel2026} & No & No & Imitation\\
+\cite{zhang2026} & Age cohorts, deadline & Point forecast & No\\
+\cite{haliem2021} & No & Change points & Deep RL\\
+\cite{hayashi2022} & No & No & Dual exchange\\
+Ours & Geometric backlog; cohort and no-wait arms & 8 regimes, CUSUM + confidence, 2 cities & Dual-price agents, alarm-triggered\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Setting and Protocol}
+We use the macroscopic simulator of the open RL4AMOD benchmark~\cite{tresca2025} (commit 76bea1b) with its calibrated demand, prices and travel times: Brooklyn (14 zones, 1{,}498 vehicles) and Shenzhen downtown-west (17 zones, 1{,}819 vehicles). A decision step is $\Delta=3$\,min and an episode has 49 steps. Requests per origin--destination (OD) pair are Poisson around the calibrated profile.
+
+\textbf{Shock regimes.} From step 15 each episode applies one of eight unannounced shifts to realised demand, never to the controller's historical forecast: no shift; sudden surge ($\times3$ in two zones); collapse ($\times0.25$ in one zone); slow drift (ramp to $\times3$); shock + drift; false spike ($\times4$ for two steps); wrong forecast (demand unchanged, forecast $\times3$); citywide rise ($\times1.8$ in four zones).
+
+\textbf{Rider queue.} We extend the simulator so unserved requests wait and are re-offered first come, first served at the same price. In the \emph{geometric world} each waiting rider leaves with probability $p=0.3$ per step; in the \emph{deadline world} a rider can be served at ages 0--2 steps and leaves after 6\,min, RL4AMOD's $\tau_{\max}$ rule. In the \emph{no-queue world} unserved requests vanish. Riders and vehicles are conserved to $10^{-11}$ in every episode.
+
+\textbf{Metrics and statistics.} \emph{Riders lost} counts abandoned (or, without a queue, unserved) riders; \emph{profit} is fares minus trip and rebalancing costs ($\beta=0.5$ per vehicle-minute). Every confirmatory test fixes arms, endpoint, decision rule and seeds in a hashed file before running, on seeds no stored run has touched. Arms share demand traces. We report ratios of summed totals with 95\% percentile intervals from 10{,}000 seed-clustered paired bootstrap resamples (97.5\% for the two co-primary endpoints of the main test).
+
+\section{Method}
+\subsection{Abandonment-aware stochastic MPC}
+Each step solves a time-expanded LP over $H=20$ steps and $S=5$ demand scenarios with shared first-step decisions. Per scenario $s$, plan step $\tau$ and OD pair $(i,j)$ the variables are served riders $x$, rebalancing flows $r$, idle vehicles $a$ and backlog $q$. Vehicles are conserved with calibrated travel times, and the backlog obeys
+\begin{gather}
+x_{s\tau ij}\le D_{s\tau ij}+q_{s\tau ij},\\
+q_{s,\tau+1,ij}=(1-p)\,(q_{s\tau ij}+D_{s\tau ij}-x_{s\tau ij}),
+\end{gather}
+with $D$ the forecast and the current backlog folded into $D$ at $\tau=0$. The objective is
+\begin{multline}
+\max\sum_s w_s\sum_\tau\sum_{ij}\Big[(c_{ij}-\beta d_{ij})x_{s\tau ij}\\
+-\beta\rho_{ij}r_{s\tau ij}-\kappa\,q_{s,\tau+1,ij}\Big]
+\end{multline}
+with fare $c$, trip time $d$, rebalancing time $\rho$, $w_s=1/S$, wait cost $\kappa=\$4$ per rider-step and planning abandonment $p=0.3$. With $p=1$ the backlog vanishes and the LP reduces to standard stochastic MPC, our \emph{strong baseline} (verified by test). The Brooklyn LP has about 56{,}000 variables; HiGHS solves it in a median 0.9--1.2\,s with a 60\,s limit and greedy fallback, which never fired.
+
+\subsection{Shift detection and confidence-weighted forecasts}
+Each zone runs a two-sided Poisson CUSUM~\cite{page1954} against the historical profile ($h=5$). After an alarm the controller tracks $H_1$ (shift real, at the newly estimated level) against $H_0$ (false alarm), updates $P(H_1)$ with the Poisson likelihood ratio of new counts (prior 0.5) and resolves at log-odds $\pm6$. The zone's forecast is the mixture $P(H_1)\cdot\text{new}+(1-P(H_1))\cdot\text{old}$; scenarios add log-normal noise ($\sigma=0.1$).
+
+\subsection{Dual-price zone agents}
+A coordinator solves the central LP only when called and broadcasts its duals: $V[k,z]$, the value of an idle vehicle in zone $z$ at plan step $k$, and $W[k,i,j]$, the value of a rider still waiting on $(i,j)$. Between calls each zone scores trips by
+\begin{equation}
+v_{ij}=c_{ij}-\beta d_{ij}+V[k+d_{ij},j]-V[k,i]-(1-p)\,W[k,i,j],
+\end{equation}
+serves riders in decreasing $v$ while $v>0$ and cars remain, then repositions along its row of the last plan. This reproduces the LP's marginal comparison of serving now against keeping the car, with no zone-to-zone messages. Calls happen every 3 steps (\emph{price-guided}) or on any zone's CUSUM alarm with a 5-step fallback (\emph{event-triggered}).
+
+\section{Theory}
+Both results are standard facts, memoryless reneging~\cite{garnett2002} and LP sensitivity~\cite{bertsimas1997}; the contribution is what they imply here.
+
+\textbf{Proposition 1.} Let patience $\tau\sim\mathrm{Exp}(\theta)$ be independent across riders and of everything else, and let riders be served by any non-anticipating rule (it may use ages and history, not unrevealed patience). With $U_t=Q_t+A_t-S_t$ unserved at step $t$, $Q_{t+1}\mid\mathcal F_t\sim\mathrm{Bin}(U_t,e^{-\theta\Delta})$, so
+$\mathbb E[Q_{t+1}\mid\mathcal F_t]=(1-p)(Q_t+A_t-S_t)$ with $p=1-e^{-\theta\Delta}$, for every serving rule.
+
+\emph{Proof.} An unserved rider of age $a$ has revealed only $\tau>a\Delta$; by memorylessness she survives the next step with probability $e^{-\theta\Delta}$ whatever $a$, independently of others. \hfill$\blacksquare$
+
+For non-exponential patience the hazard depends on age, so survival depends on the age mix the rule leaves unserved; for a hard deadline the age-cohort model is exact instead. A rider-level Monte Carlo confirms both halves: with exponential patience per-step survival is 0.6996, 0.6998 and 0.7005 under first-come, last-come and random service ($|z|<0.9$); with a 6-min deadline it ranges from 0.672 to 0.888 by rule.
+
+\textbf{Proposition 2 (stale prices).} Let $V(b)=\max\{c^\top x: Ax=b,\,Gx\le h,\,x\ge0\}$ with $b$ the vehicle and backlog right-hand sides, $y(b)$ an optimal dual, and $\Delta b=b_1-b_0$. Then
+\begin{equation}
+0\le V(b_0)+y(b_0)^\top\Delta b-V(b_1)\le\big(y(b_0)-y(b_1)\big)^\top\Delta b,
+\end{equation}
+which is at most $\|y(b_0)-y(b_1)\|_\infty\|\Delta b\|_1$, and is zero if the optimal basis at $b_0$ stays primal feasible at $b_1$.
+
+\emph{Proof.} Duality makes $y$ a supergradient of concave $V$; apply it at $b_0$ and $b_1$, then H\"older. An unchanged basis keeps the duals, so $V$ is linear on the segment. \hfill$\blacksquare$
+
+An agent using the last call's duals thus errs only through a \emph{joint} change of prices and resources. On 166 perturbed instances of our queue LP all inequalities held to $10^{-10}$; stale prices mis-valued demand changes by a median 4.7--20\% of plan value but vehicle changes by at most 0.04\%, which is the case for calling on demand alarms rather than a clock.
+
+\section{Results}
+\subsection{Main test}
+The pre-registered test compares our planner with the strong baseline (same detector and stochastic MPC, no backlog) on Brooklyn seeds 600--649 $\times$ 8 regimes (800 episodes, no solver failure). Riders lost fall by 16.5\%~\ci{$-$16.8}{$-$16.1}\% (bar $\le-5\%$) and profit rises 0.30\%~\ci{0.25}{0.35}\% (non-inferiority bar $-0.5\%$). Table~\ref{tab:main} adds the confidence-weighted forecast, each row on fresh seeds. The riders-lost cut holds in all eight Brooklyn regimes ($-11.3\%$ to $-21.9\%$); the profit effect is negative under false spike ($-0.67\%$) and wrong forecast ($-0.50\%$) and fades over a 12-hour day.
+
+\begin{table}[t]
+\caption{Full system against baselines (fresh seeds)}\label{tab:main}
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Comparison & Riders lost & Profit\\
+\midrule
+Brooklyn vs strong baseline & $-16.9\%$ \ci{$-17.8$}{$-15.9$} & $+0.45\%$ \ci{0.37}{0.54}\\
+Shenzhen vs strong baseline & $-8.6\%$ \ci{$-9.3$}{$-7.8$} & $+1.32\%$ \ci{1.26}{1.38}\\
+Brooklyn vs reactive rule & $-20.5\%$ & $+19.0\%$\\
+Shenzhen vs reactive rule & $-41.6\%$ & $+14.8\%$\\
+Brooklyn vs equal distribution & $-43.4\%$ & $+22.3\%$\\
+Brooklyn 12-h day vs strong & $-15.7\%$ & $+0.33\%$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Where the gain comes from}\label{sec:attr}
+Pairing the strong baseline, the full system and the reactive rule on seeds 2100--2119, look-ahead alone loses 10.1\%~\ci{8.9}{11.3} \emph{more} riders than the reactive rule in a surge while earning 19.7\% more (shock + drift: 14.1\% more lost, 16.4\% more profit). Of the full system's gain over the reactive rule, look-ahead explains 98\% of the profit gain but only 17\%~\ci{12}{21} of the riders-lost gain. Profit-optimal look-ahead and rider outcomes are different objectives under shocks.
+
+\subsection{Recorded NYC demand}\label{sec:nyc}
+To move beyond stylised multipliers we replayed recorded demand. From NYC TLC high-volume for-hire trip records (January--March 2024; 2.18\,M Brooklyn pickups between 19:00 and 21:30) we computed, per TLC zone and 15-min bin, the ratio of each evening's pickups to the same-weekday median of the other evenings. RL4AMOD's regions have no published TLC mapping, so the $k$-th busiest region receives the ratios of the $k$-th busiest TLC zone: timing, size and spatial pattern are recorded, location is rank-matched. A pre-registered rule selected the 8 most disrupted evenings (largest mean $|\ln m|$): two surges (14 and 27 February, top zones $\times1.6$--$1.7$), three early-January slumps ($\times0.7$) and three March evenings ($\times1.25$--$1.3$). With 10 fresh seeds (240 episodes, geometric world), our planner loses 16.1\%~\ci{$-16.5$}{$-15.7$} fewer riders than the strong baseline at $+0.13\%$~\ci{0.06}{0.19} profit, meeting both pre-registered criteria, and the cut holds on every evening ($-13.7\%$ to $-38.0\%$). Against the reactive rule it loses 21.8\% fewer riders and earns 17.9\% more. On the two recorded surges look-ahead without a backlog serves riders no better than the reactive rule ($+0.2\%$ and $+0.7\%$ riders lost, both intervals spanning 0) while earning 10--11\% more, consistent with Sec.~\ref{sec:attr} though much weaker; on every other evening it loses fewer riders (Fig.~\ref{fig:nyc}).
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{fig_nyc.png}
+\caption{Recorded NYC evenings (Brooklyn, 19:00--21:30): change in riders lost, our planner vs the strong baseline and the strong baseline vs the reactive rule. Labels give the share of riders our planner loses. Bars: 95\% intervals over 10 seeds.}\label{fig:nyc}
+\end{figure}
+
+
+
+\subsection{Against learned agents}
+RL4AMOD ships one trained agent, a Brooklyn SAC-GNN~\cite{tresca2025}. In RL4AMOD's own test loop (PuLP for CPLEX) it earns \$55{,}384 against the published \$56{,}743 and beats equal distribution in 10 of 10 episodes. We compared all arms in SAC's own setting (4-min steps, 20 steps, shocks at step 6; seeds 3010--3019 $\times$ 8 regimes). Against SAC-GNN our planner loses 19.6\%~\ci{$-20.8$}{$-18.4$} fewer riders and earns 7.3\% more in SAC's no-queue training world, 20.7\% fewer and 7.7\% more in the queue world, and 33.3\% fewer and 11.6\% more in our 3-min setting, where SAC is out of distribution. The gap is not shock-specific: it is smallest under surge (+3.0\% profit) and largest after a collapse (+30.1\%). We claim a better controller overall, not a better shock detector; SAC by design never sees realised demand or the backlog.
+
+\textbf{Retrained agents.} Because only one pretrained agent exists, we trained RL4AMOD's A2C-GNN for Brooklyn and SAC-GNN and A2C-GNN for Shenzhen with RL4AMOD's own training loops and default hyperparameters (10{,}000 episodes each, PuLP for CPLEX, RL4AMOD's best-training-episode checkpoint), and evaluated them in the same native setting. A2C-GNN Brooklyn's training reward collapsed after about episode 6{,}000; its checkpoint (episode 6{,}135) earns \$50{,}431 in RL4AMOD's test loop, level with equal distribution (\$50{,}392, 7 of 10 wins). Against it our planner loses 26.3\%~\ci{$-27.1$}{$-25.6$} fewer riders and earns 13.4\% more in the queue world (24.3\% and 16.6\% without a queue). SAC-GNN Shenzhen trained cleanly (best training episode 6{,}908) and beats equal distribution in RL4AMOD's test loop in 10 of 10 episodes (\$60{,}866 vs \$58{,}496); A2C-GNN Shenzhen does not (\$57{,}709, 3 of 10). Against SAC-GNN Shenzhen (5 fresh seeds $\times$ 8 regimes) our planner loses 35.2\%~\ci{$-37.4$}{$-33.5$} fewer riders and earns 10.0\%~\ci{9.6}{10.4} more in the queue world, and 30.1\% fewer and 8.6\% more in its no-queue training world; its profit edge is positive in every regime ($+7.2\%$ to $+13.2\%$). Across all four agents and both worlds our planner loses 19.6--39.1\% fewer riders and earns 7.3--16.6\% more, every interval excluding zero (Fig.~\ref{fig:learned}). The weakest learned baselines (the two A2C agents) are no better than equal distribution, so the SAC rows are the informative ones.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{fig_learned.png}
+\caption{Our planner against RL4AMOD's learned agents in each agent's native setting: (a) riders lost, (b) profit. Brooklyn SAC-GNN is RL4AMOD's published checkpoint; the other three were trained with RL4AMOD's own loops and defaults. Bars: 95\% seed-clustered bootstrap intervals (Brooklyn 10 seeds, Shenzhen 5, $\times$ 8 regimes).}\label{fig:learned}
+\end{figure*}
+
+\subsection{When the waiting model matters}
+To test the cohort model of~\cite{zhang2026} we added a cohort-deadline planner, identical to ours except that the LP tracks riders by age (0--2 steps) and assumes they leave after 6\,min. Crossing planner $\times$ rider world $\times$ city (480 episodes; Brooklyn seeds 3000--3009, Shenzhen 3000--3004), the cohort planner's riders lost relative to ours are: Brooklyn deadline world $+2.14\%$~\ci{1.80}{2.54} (equivalent within the pre-registered $\pm3\%$, primary), Brooklyn geometric $+2.87\%$, Shenzhen deadline $-9.85\%$~\ci{$-11.45$}{$-8.18$}, Shenzhen geometric $+3.87\%$ (Fig.~\ref{fig:coh}). In Shenzhen each planner wins in its own world; in Brooklyn ours wins in both, even where the cohort model is exactly true. A third pre-registered arm plans as if \emph{nobody} waits (RL4AMOD's $\tau_{\max}$-style assumption, $p=1$). In the deadline world it loses 25.1\%~\ci{23.4}{26.8} more riders than our planner in Brooklyn and 24.9\%~\ci{23.2}{26.6} more in Shenzhen, at $-0.9\%$ and $-2.5\%$ profit: even when riders leave within 6\,min, planning for those still waiting matters far more than which waiting model is used.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.8\textwidth]{fig_cohort.png}
+\caption{Cohort-deadline vs geometric planner: (a) riders lost, (b) profit, per city and rider world. Grey band: pre-registered $\pm3\%$ equivalence margin. Bars: 95\% intervals (Brooklyn 10 seeds, Shenzhen 5, $\times$ 8 regimes).}\label{fig:coh}
+\end{figure*}
+
+\textbf{Mechanism: spare capacity.} Brooklyn loses 11\% of riders at its calibrated fleet and Shenzhen 5\%. Scaling Brooklyn's fleet in the deadline world (pre-registered, 5 seeds $\times$ 8 regimes per point), the cohort planner's riders lost relative to ours move from $+2.10\%$ at $\times1.0$ to $-4.29\%$ at $\times1.5$ and $-34.6\%$ at $\times2.0$, with profit $+0.18\%$, $+0.75\%$, $+0.87\%$ (Fig.~\ref{fig:fleet}). Knowing rider deadlines pays only when the fleet has slack to act on it. At $\times2.0$ the base is tiny (0.24\% of riders lost).
+
+The reverse test in the second city, pre-registered, confirms the mechanism: removing Shenzhen's slack (fleet $\times0.6$, 26\% of riders lost) turns the cohort planner's $-9.85\%$~\ci{$-11.5$}{$-8.2$} advantage into a $+2.51\%$~\ci{2.33}{2.67} deficit (profit $-0.28\%$), with non-overlapping intervals.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.8\textwidth]{fig_fleet.png}
+\caption{Brooklyn deadline world as the fleet grows: cohort vs geometric planner in (a) riders lost and (b) profit. Bars: 95\% intervals, 5 seeds $\times$ 8 regimes per point.}\label{fig:fleet}
+\end{figure*}
+
+\subsection{Decentralisation}
+Against the central full system on fresh seeds, price-guided agents calling on 34\% of steps keep 99.10\%~\ci{99.05}{99.15} of central profit in Brooklyn ($+2.3\%$ riders lost) and 98.18\% in Shenzhen ($-7.7\%$ riders lost). Event-triggered agents keep 99.06\% while calling on 59.7\% of steps; against a timer at the same rate they lose 4.8\%~\ci{4.0}{5.7} fewer riders, 7.5\% fewer in the six shift regimes. Between calls, re-solving only \emph{who is served} closes 80\% of the riders-lost gap to central planning and re-solving only \emph{where empty cars go} 22\%, as Proposition~2 predicts. Learned zone agents (behaviour cloning + DAgger) are fast (2\,ms p95) but lose 23.4\% more riders.
+
+\subsection{Robustness}
+With true per-step abandonment from 0.05 to 1.0 while the planner assumes 0.3, our planner loses 21.1\% to 13.0\% fewer riders than the strong baseline (profit $+1.26\%$ to $-0.70\%$); under deterministic deadlines of 3--12\,min, 18.7\% to 22.5\% fewer. Mean decision time is 0.55\,s per 3-min step on a laptop CPU.
+
+\section{Limitations}
+All results come from RL4AMOD's macroscopic model (zone flows, fixed travel times, no congestion), and effects of a few percent may not survive a microscopic simulator. Most shocks are stylised multipliers; the recorded NYC evenings (Sec.~\ref{sec:nyc}) keep real timing and size but rank-matched, not geographic, location, because RL4AMOD's Brooklyn regions have no published mapping to TLC zones. The planner plans with means and ignores binomial abandonment variance and integrality; static bid-price controls are known to incur regret growing with problem size~\cite{jasin2013}. The profit gain over the strong baseline is small (+0.30\% to +1.32\%). The crossed test and fleet sweep use 5--10 seeds per cell, so those intervals are indicative. Shenzhen's 17 zones take 3.4\,s per step, and city-scale networks would need decomposition. The learned baselines use RL4AMOD's default hyperparameters without tuning, and by RL4AMOD's design they never observe realised demand or the backlog; an agent given both might narrow the gap. Empirical patience may be closer to exponential in some ride-hailing data~\cite{wang2020}; we did not fit it.
+
+\section{Conclusion}
+Under demand shocks a profit-optimal look-ahead controller can serve fewer riders than a myopic rule; look-ahead explains almost all of the profit gain and little of the rider gain. Pricing the waiting rider in a stochastic MPC recovers riders at no profit cost and beats a published SAC-GNN agent in its own setting. The geometric waiting model is exact for exponential patience; under hard deadlines with spare capacity a cohort model is better. Dual prices let zone agents keep 98--99\% of central profit on a third of coordinator calls, triggered by demand alarms. Code, pre-registrations with their hashes and raw results: \url{https://github.com/pm2m1/queue-aware-fleet-mpc}.
+
+\section*{Acknowledgements}
+The controller began as a team entry to the Optiver Perceptron Hackathon (IIT Bombay Techfest). The author thanks teammates Nirdesh Bhandari and Bibek Chaudhary for their work on that code base, and the RL4AMOD authors for releasing their simulator and agent.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}

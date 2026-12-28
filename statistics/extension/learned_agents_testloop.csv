@@ -1,0 +1,5 @@
+file,algo,city,agent_mean,ed_mean,agent_wins_of_10
+testloop_A2C_nyc_brooklyn.json,a2c,nyc_brooklyn,50431.208020429345,50391.579833459386,7
+testloop_A2C_shenzhen_downtown_west.json,a2c,shenzhen_downtown_west,57709.469999999994,58495.96000000001,3
+testloop_SAC_shenzhen_downtown_west.json,sac,shenzhen_downtown_west,60866.02000000002,58495.96000000001,10
+check_pretrained_sac_bk.json,sac,nyc_brooklyn,55384.34110172365,50391.579833459386,10

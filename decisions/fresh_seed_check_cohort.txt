@@ -1,0 +1,1 @@
+Fresh-seed check 2026-12-27 12:10 UTC: scanned every *.csv with a seed column in release v1.0 raw_results.tar.gz (sha256 8749701b...; 878 files, 370 distinct seeds, max 2119). Seeds 2000-2009: all 10 already used, so they were rejected. Seeds 3000-3009: none used. Mac-only runs noted earlier (1300-1319, 1800-1819) do not overlap.

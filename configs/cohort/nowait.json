@@ -1,0 +1,15 @@
+{
+ "nowait": {
+  "kind": "lbl",
+  "est": "cusum",
+  "cusum_h": 5.0,
+  "H": 20,
+  "S": 5,
+  "sigma": 0.1,
+  "unc": "fixed",
+  "p_plan": 1.0,
+  "wait_cost": 4.0,
+  "prior": 0.5,
+  "mode": "mean"
+ }
+}

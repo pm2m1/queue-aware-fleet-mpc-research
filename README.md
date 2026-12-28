@@ -215,6 +215,26 @@ Profit dips slightly only when riders give up within about 4 minutes.
   alarms loses 4.8% fewer riders than calling it on a fixed timer. In quiet regimes, where alarms are rare, the
   event-triggered mode calls too seldom and loses 19.8% more riders.
 
+## Paper extension (December 2026)
+
+Five further studies for the paper in [`paper/`](paper/) (6-page IEEE draft: `main.tex`, `refs.bib`, `main.pdf`).
+Each one was pre-registered: its plan and SHA-256 hashes went into `decisions/` before it ran, and it used fresh seeds.
+`python experiments/analyze_extension.py RAW statistics/extension` regenerates every table from the raw episode files.
+
+| Study | Plan | Result |
+| --- | --- | --- |
+| Recorded NYC demand: 8 Brooklyn evenings from TLC HVFHV trips, Jan–Mar 2024 | `decisions/nyc_plan.md` | −16.1% riders lost [−16.5, −15.7] vs the strong baseline, at +0.13% profit; holds on all 8 evenings |
+| Retrained RL4AMOD agents: A2C-GNN Brooklyn, SAC-GNN and A2C-GNN Shenzhen | `decisions/completion_plan.md` | vs SAC-GNN Shenzhen: −35.2% riders lost, +10.0% profit; every agent beaten in both worlds |
+| Cohort-deadline planner vs geometric planner, crossed with rider world and city | `decisions/cohort_plan.md` | each wins in its own world in Shenzhen; geometric is enough in Brooklyn (+2.14%) |
+| "Nobody waits" planner (p = 1) in the deadline world | `decisions/completion_plan.md` | +25.1% (Brooklyn) and +24.9% (Shenzhen) more riders lost |
+| Fleet size: Brooklyn ×1/×1.5/×2, Shenzhen ×0.6 | `decisions/fleet_plan.md`, `completion_plan.md` | the cohort model pays only with spare capacity; confirmed in both cities |
+
+**Limits.** NYC locations are rank-matched: the k-th busiest RL4AMOD region gets the k-th busiest TLC zone,
+because RL4AMOD's regions have no published geographic mapping. The A2C agents are no better than equal distribution,
+and A2C-GNN Brooklyn's training reward collapsed after about episode 6,000. Checkpoints are in `checkpoints/`;
+copy them into `$RL4AMOD_DIR/ckpt/` to use `configs/rl4amod/trained.json`. Raw episode files are in the release
+asset `raw_results_extension.zip`.
+
 ## Live demo
 
 <table>
@@ -305,7 +325,9 @@ queue-aware-fleet-mpc/
 ├── demo/                offline web demo: page, server, recorded episodes, live simulation
 ├── tests/               LP parity, dual prices, queue edge cases, add-on equivalence
 ├── scripts/             environment self-check
-└── docs/                architecture, method, results, reproduction, images
+├── docs/                architecture, method, results, reproduction, images
+├── paper/               IEEE paper draft (LaTeX source, figures, PDF)
+└── checkpoints/         RL4AMOD agents retrained for the paper extension
 ```
 
 ## How the results were tested

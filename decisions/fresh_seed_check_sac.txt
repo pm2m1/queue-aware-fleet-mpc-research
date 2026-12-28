@@ -1,0 +1,1 @@
+Fresh-seed check 2026-12-28 06:28 UTC: every seed column in release v1.0 raw_results (sha256 8749701b...) and in the cohort study's runs (.cache/runs) scanned; seeds 3010-3019 unused.

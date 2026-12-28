@@ -1,0 +1,40 @@
+{
+ "final_qA": {
+  "kind": "lbl",
+  "est": "cusum",
+  "cusum_h": 5.0,
+  "H": 20,
+  "S": 5,
+  "sigma": 0.1,
+  "unc": "fixed",
+  "p_plan": 0.3,
+  "wait_cost": 4.0,
+  "prior": 0.5,
+  "mode": "mean"
+ },
+ "reactive": {
+  "kind": "reactive_fluid",
+  "k": 3
+ },
+ "ed_fluid": {
+  "kind": "ed_fluid"
+ },
+ "a2c_bk": {
+  "kind": "sac_gnn",
+  "ckpt": "ckpt/A2C_nyc_brooklyn_best.pth",
+  "hidden": 13,
+  "city": "nyc_brooklyn"
+ },
+ "sac_sz": {
+  "kind": "sac_gnn",
+  "ckpt": "ckpt/SAC_shenzhen_downtown_west_best.pth",
+  "hidden": 256,
+  "city": "shenzhen_downtown_west"
+ },
+ "a2c_sz": {
+  "kind": "sac_gnn",
+  "ckpt": "ckpt/A2C_shenzhen_downtown_west_best.pth",
+  "hidden": 13,
+  "city": "shenzhen_downtown_west"
+ }
+}

@@ -1,0 +1,4 @@
+Training budget fixed 2026-12-28 08:59 UTC, before training, from a 15-episode timing run on this machine:
+SAC ~1.3 s/episode, A2C ~0.35 s/episode (Brooklyn and Shenzhen alike).
+Budget: RL4AMOD's default max_episodes = 10000 for every agent (A2C-GNN Brooklyn, A2C-GNN Shenzhen, SAC-GNN Shenzhen).
+Checkpoint used for evaluation: _best.pth (RL4AMOD's rule: best training-episode reward), whatever the training curve looks like.
