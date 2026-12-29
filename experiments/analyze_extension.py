@@ -184,6 +184,46 @@ def study7(RAW):
     return pd.DataFrame(rows), E
 
 
+def study6(RAW):
+    """SUMO LuST replication: decisions/sumo_plan.md + amendment 1 (+ decisions/sumo_note_runtime.md for execution)."""
+    check_hashes("decisions/sumo_plan.sha256", "decisions/sumo_plan_amendment1.sha256")
+    rows = []
+    for fn in sorted(glob.glob(f"{RAW}/runs_sumo/a*_*.json")):
+        d = json.load(open(fn)); b = os.path.basename(fn)[:-5]
+        fleet = int(b.split("_")[0][1:])
+        rows.append(dict(fleet=fleet, regime=d["regime"], arm=d["arm"], seed=d["seed"], requests=d["requests"],
+                         served=d["served"], lost=d["lost"], profit=d["profit"], fails=d["solver_failures"]))
+    D = pd.DataFrame(rows)
+    assert (D.lost == D.requests - D.served).all() and D.fails.sum() == 0
+    out, cells = [], []
+    def boot_seed(d, col, x, ref, seed=20261231, B=10000):
+        w = d.pivot_table(index=["seed", "regime"], columns="arm", values=col, aggfunc="sum")[[x, ref]].dropna()
+        ps = w.groupby(level="seed").sum(); a, b = ps[x].to_numpy(), ps[ref].to_numpy()
+        idx = np.random.default_rng(seed).integers(0, len(a), size=(B, len(a)))
+        bs = a[idx].sum(1) / b[idx].sum(1) - 1; lo, hi = np.percentile(bs, [2.5, 97.5])
+        return 100 * (a.sum() / b.sum() - 1), 100 * lo, 100 * hi, len(w)
+    for fleet, dF in D.groupby("fleet"):
+        complete = dF.groupby(["regime", "seed"]).arm.nunique().eq(4)
+        keep = complete[complete].index
+        dC = dF.set_index(["regime", "seed"]).loc[keep].reset_index()
+        cells.append(dict(fleet=fleet, cells_complete=len(keep), cells_total=15,
+                          crashed_runs=60 - len(dF), crashed_by_arm=str((60 // 4 - dF.groupby("arm").size()).to_dict())))
+        for ref in ["nowait", "ed", "reactive"]:
+            for subset in ["all"] + sorted(dC.regime.unique()):
+                d = dC if subset == "all" else dC[dC.regime == subset]
+                if d.empty: continue
+                L = boot_seed(d, "lost", "final_qA", ref); P = boot_seed(d, "profit", "final_qA", ref)
+                out.append(dict(fleet=fleet, regimes=subset, arm="final_qA", ref=ref, lost_pct=L[0], lost_lo=L[1], lost_hi=L[2],
+                                profit_pct=P[0], profit_lo=P[1], profit_hi=P[2], n_pairs=L[3],
+                                lost_share_ours=100 * d[d.arm == "final_qA"].lost.sum() / d[d.arm == "final_qA"].requests.sum(),
+                                lost_share_ref=100 * d[d.arm == ref].lost.sum() / d[d.arm == ref].requests.sum()))
+    T = pd.DataFrame(out)
+    p = (T.fleet == 50) & (T.regimes == "all") & (T.ref == "nowait")
+    T["verdict"] = ""
+    T.loc[p, "verdict"] = "replicates" if T.loc[p, "lost_hi"].iloc[0] < 0 else "does not replicate"
+    return T, pd.DataFrame(cells), D
+
+
 def main():
     RAW, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True)
     check_hashes("decisions/completion_plan.sha256", "decisions/completion_plan_amendment1.sha256")
@@ -194,6 +234,8 @@ def main():
     s4, per = study4(RAW); s4.to_csv(f"{OUT}/nyc_recorded.csv", index=False); per.to_csv(f"{OUT}/nyc_recorded_by_evening.csv", index=False)
     if len(glob.glob(f"{RAW}/runs_geo/nyc_*_meta.csv")) == 40:
         s5, per5 = study5(RAW); s5.to_csv(f"{OUT}/geo_recorded.csv", index=False); per5.to_csv(f"{OUT}/geo_recorded_by_evening.csv", index=False)
+    if glob.glob(f"{RAW}/runs_sumo/a50_*.json"):
+        s6, c6, _ = study6(RAW); s6.to_csv(f"{OUT}/sumo_lust.csv", index=False); c6.to_csv(f"{OUT}/sumo_lust_completeness.csv", index=False)
     if len(glob.glob(f"{RAW}/runs_strong/*_meta.csv")) == 16:
         s7, _ = study7(RAW); s7.to_csv(f"{OUT}/strong_baselines.csv", index=False)
     print("wrote", sorted(os.listdir(OUT)))

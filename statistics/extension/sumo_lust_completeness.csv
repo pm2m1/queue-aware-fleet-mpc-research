@@ -1,0 +1,3 @@
+fleet,cells_complete,cells_total,crashed_runs,crashed_by_arm
+50,15,15,0,"{'ed': 0, 'final_qA': 0, 'nowait': 0, 'reactive': 0}"
+90,5,15,21,"{'ed': 5, 'final_qA': 5, 'nowait': 1, 'reactive': 10}"

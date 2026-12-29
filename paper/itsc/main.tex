@@ -34,7 +34,7 @@ waiting riders with geometric retention and a wait cost cuts riders lost against
 synthetic seeds at no profit cost, and by 17.2\% \ci{16.4}{18.2} across 40 recorded evenings on the geographic Brooklyn,
 where it costs 2.3\% of profit. It also beats an offline IQL agent trained on RL4AMOD's data (30\% fewer riders lost, 5\% more profit) and closes
 74\% of the riders-lost gap between a reactive rule and a perfect-forecast oracle. All confirmatory tests are pre-registered.
-\TODO{one sentence for the SUMO replication (Study 6).}
+In a vehicle-level SUMO simulation of Luxembourg it loses 18.5\% fewer riders than plain look-ahead.
 \end{abstract}
 
 \section{Introduction}
@@ -59,7 +59,7 @@ exponential patience under any serving rule (Prop.~\ref{prop:geo}), plus a wait 
 than plain look-ahead on synthetic shocks and on 40 recorded evenings. Whether that is free depends on the city: $+0.30\%$
 profit in RL4AMOD's Brooklyn, $-2.3\%$ in the geographic Brooklyn.
 \item \emph{Evidence beyond one simulator setting}: recorded NYC demand on two Brooklyn networks, rider-centric metrics
-(P95 wait, worst-zone loss), learned agents including offline IQL, a perfect-forecast oracle, \TODO{and a vehicle-level SUMO replication}.
+(P95 wait, worst-zone loss), learned agents including offline IQL, a perfect-forecast oracle, and a vehicle-level SUMO replication.
 \end{enumerate}
 
 \textbf{Related work.} Waiting riders inside the planner~\cite{iglesias2018,tsao2018,zhang2026}, learned graph
@@ -212,8 +212,18 @@ training needs about 65 CPU-hours; evaluated in a second pre-registered pass.}
 \end{figure}
 
 \subsection{Vehicle-level replication}
-\TODO{Study 6: RL4AMOD's SUMO Luxembourg (LuST) mesoscopic scenario, 8 regions, 50 vehicles per region (primary), three
-regimes, 5 seeds; ours vs no-wait look-ahead, reactive and equal distribution.}
+To test whether the result survives road-network routing, pickups and real travel times, we ran all four controllers in
+RL4AMOD's mesoscopic SUMO scenario of Luxembourg (LuST, 8 regions, 07:00--09:00, one-minute decisions, riders removed
+after 10\,min of waiting) under stationary demand, a $\times3$ surge in two regions and a $\times0.25$ collapse in the
+busiest, on fresh seeds 3300--3304 (pre-registered; SUMO~1.20). The primary fleet, 50 vehicles per region, was fixed in
+advance so that no-wait look-ahead loses about 10\% of riders. Our planner lost 18.5\% \ci{$-19.9$}{$-17.1$} fewer riders
+than no-wait look-ahead (17.4\% vs 21.4\% of requests), replicating the rider gain at vehicle level, and 15.6\% and 14.5\%
+fewer than equal distribution and the reactive rule while earning 12.0\% and 14.6\% more. As on the geographic Brooklyn,
+keeping waiting riders cost profit against look-ahead ($-0.97\%$ \ci{$-1.29$}{$-0.68$}), except in the surge, where it
+lost 9.6\% fewer riders and earned 0.4\% more. Every planner step solved within the time limit (2.1--4.8\,s per step).
+At RL4AMOD's default 90 vehicles per region almost no rider is lost under any controller; SUMO~1.20 also crashed
+(segfault after unroutable-taxi warnings on one road edge of the published scenario) in 21 of those 60 runs, so we report
+that setting only in the supplement.
 
 \subsection{When the waiting model matters}
 A cohort-deadline planner that tracks rider ages wins only when riders have hard deadlines \emph{and} the fleet has slack
@@ -222,7 +232,8 @@ fleet is cut to $\times0.6$). Planning as if nobody waits loses about 25\% more 
 world in both cities. Which waiting model is used matters far less than modelling the waiting riders at all.
 
 \section{Limitations}
-Results come from macroscopic zone-flow models; \TODO{SUMO}. The geographic Brooklyn uses region-pair medians of fares
+Most results come from macroscopic zone-flow models; the SUMO replication covers one city, three regimes and five seeds,
+so its intervals are indicative. The geographic Brooklyn uses region-pair medians of fares
 and travel times and a fluid rider queue. Prop.~\ref{prop:look} is a single-period, fluid statement; the planner is
 multi-period and stochastic, so the proposition predicts the sign, not the size, of the effect. The profit cost on the
 geographic Brooklyn means the planner's wait cost ($\kappa=\$4$) is a policy choice an operator would tune. The learned
