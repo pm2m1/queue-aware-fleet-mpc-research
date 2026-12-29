@@ -1,0 +1,43 @@
+{
+ "final_qA": {
+  "kind": "lbl",
+  "est": "cusum",
+  "cusum_h": 5.0,
+  "H": 20,
+  "S": 5,
+  "sigma": 0.1,
+  "unc": "fixed",
+  "p_plan": 0.3,
+  "wait_cost": 4.0,
+  "prior": 0.5,
+  "mode": "mean"
+ },
+ "oracle_q": {
+  "kind": "queue_mpc",
+  "est": "oracle",
+  "cusum_h": 5.0,
+  "H": 20,
+  "S": 5,
+  "sigma": 0.1,
+  "unc": "fixed",
+  "p_plan": 0.3,
+  "wait_cost": 4.0,
+  "oracle_q": true
+ },
+ "reactive": {
+  "kind": "reactive_fluid",
+  "k": 3
+ },
+ "ed_fluid": {
+  "kind": "ed_fluid"
+ },
+ "sac_gnn": {
+  "kind": "sac_gnn"
+ },
+ "iql_bk": {
+  "kind": "sac_gnn",
+  "ckpt": "ckpt/IQL_nyc_brooklyn.pth",
+  "hidden": 256,
+  "city": "nyc_brooklyn"
+ }
+}

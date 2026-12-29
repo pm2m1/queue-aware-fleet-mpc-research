@@ -1,0 +1,3 @@
+[ -f $OUT/offline/ckpt/IQL_nyc_brooklyn.pth.done ] || (cd $REPO && RL4AMOD_DIR=$RL4AMOD_DIR OMP_NUM_THREADS=1 PYTHONPATH= $PY -W ignore experiments/rl4amod_offline.py --algo iql --out $OUT/offline > $OUT/queue_logs/offline_iql.log 2>&1)
+cp $OUT/offline/ckpt/IQL_nyc_brooklyn.pth $RL4AMOD_DIR/ckpt/IQL_nyc_brooklyn.pth
+[ -f $OUT/rleval/testloop_IQL_nyc_brooklyn.json ] || (cd $REPO && RL4AMOD_DIR=$RL4AMOD_DIR OMP_NUM_THREADS=1 PYTHONPATH= $PY -W ignore experiments/rl4amod_testloop.py --algo iql --city nyc_brooklyn --ckpt $OUT/offline/ckpt/IQL_nyc_brooklyn.pth --out $OUT/rleval/testloop_IQL_nyc_brooklyn.json > $OUT/queue_logs/tl_iql.log 2>&1)

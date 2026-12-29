@@ -1,0 +1,8 @@
+{
+ "cql_bk": {
+  "kind": "sac_gnn",
+  "ckpt": "ckpt/CQL_nyc_brooklyn.pth",
+  "hidden": 256,
+  "city": "nyc_brooklyn"
+ }
+}

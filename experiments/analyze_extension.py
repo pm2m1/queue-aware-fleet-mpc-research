@@ -3,6 +3,7 @@ Studies and their pre-registrations:
   waiting models, no-wait arm (Study 1) and Shenzhen fleet x0.6 reverse test (Study 2): decisions/completion_plan.md
   retrained RL4AMOD agents (Study 3): decisions/completion_plan.md (+ amendment 1)
   recorded NYC demand (Study 4): decisions/nyc_plan.md
+  recorded NYC demand on the geographic Brooklyn (Study 5): decisions/geo_plan.md (+ amendment 1); evening-level bootstrap
 usage: python experiments/analyze_extension.py RAW OUT
   RAW holds runs/ (cohort study), runs_sac/, runs_nowait/, runs_fleet/, rleval/, runs_nyc/ as written by the drivers.
   OUT receives the CSV tables. Every interval: 95% percentile, 10,000 bootstrap resamples of seeds, all regimes of a
@@ -111,6 +112,78 @@ def study4(RAW):
     return T, pd.DataFrame(per)
 
 
+def boot_unit(df, col, x, ref, unit, B=10000, seed=0):
+    """Ratio of totals minus 1; resample whole units (every seed of a drawn unit kept)."""
+    w = df.pivot_table(index=[unit, "seed"], columns="policy", values=col, aggfunc="sum").dropna(subset=[x, ref])
+    pu = w.groupby(level=unit)[[x, ref]].sum(); a, b = pu[x].to_numpy(), pu[ref].to_numpy()
+    idx = np.random.default_rng(seed).integers(0, len(a), size=(B, len(a)))
+    bs = a[idx].sum(1) / b[idx].sum(1) - 1
+    lo, hi = np.percentile(bs, [2.5, 97.5])
+    return dict(pct=100 * (a.sum() / b.sum() - 1), lo=100 * lo, hi=100 * hi, n_units=len(a), n_pairs=len(w))
+
+
+def study5(RAW):
+    check_hashes("decisions/geo_plan.sha256", "decisions/geo_plan_amendment1.sha256")
+    for line in open(os.path.join(ROOT, "decisions/geo_scenario.sha256")):
+        h, p = line.split()
+        assert hashlib.sha256(open(os.path.join(ROOT, "configs/geo", p), "rb").read()).hexdigest() == h, f"configs/geo/{p} changed"
+    ev = pd.read_csv(os.path.join(ROOT, "configs/geo/selected_evenings.csv"))
+    files = sorted(glob.glob(f"{RAW}/runs_geo/nyc_*_meta.csv"))
+    assert len(files) == len(ev) == 40, f"expected 40 evenings, found {len(files)}"
+    E = pd.concat([episodes(mf[:-9]) for mf in files], ignore_index=True)
+    assert E.groupby("scenario").seed.nunique().eq(5).all() and E.solver_failures.sum() == 0
+    surge = set("nyc_" + ev.loc[ev.surge, "date"])
+    rows = []
+    for subset, d in [("all", E), ("surge", E[E.scenario.isin(surge)])]:
+        for x, ref in [("final_qA", "nowait"), ("final_qA", "reactive"), ("nowait", "reactive")]:
+            L = boot_unit(d, "lost", x, ref, "scenario", seed=20261230); P = boot_unit(d, "profit", x, ref, "scenario", seed=20261230)
+            rows.append(dict(study="geo_recorded", evenings=subset, arm=x, ref=ref, lost_pct=L["pct"], lost_lo=L["lo"], lost_hi=L["hi"],
+                             profit_pct=P["pct"], profit_lo=P["lo"], profit_hi=P["hi"], n_evenings=L["n_units"], n_pairs=L["n_pairs"]))
+    T = pd.DataFrame(rows)
+    p = (T.evenings == "all") & (T.arm == "final_qA") & (T.ref == "nowait")
+    T.loc[p, "verdict"] = "supported" if T.loc[p, "lost_hi"].iloc[0] < 0 else "not supported"
+    T.loc[p, "profit_noninferior"] = bool(T.loc[p, "profit_lo"].iloc[0] > -0.5)
+    la = (T.evenings == "surge") & (T.arm == "nowait") & (T.ref == "reactive")
+    lo, hi = T.loc[la, "lost_lo"].iloc[0], T.loc[la, "lost_hi"].iloc[0]
+    T.loc[la, "verdict"] = "supported" if lo > 0 else ("refuted" if hi < 0 else "null")
+    T.loc[la, "prop3_prediction_holds"] = bool(not lo > 0)     # amendment 1: not supported (below 0 or spanning 0)
+    per = []
+    for sc, d in E.groupby("scenario"):
+        s = d.groupby("policy")[["lost", "profit", "requests"]].sum()
+        per.append(dict(evening=sc[4:], surge=sc in surge, lost_share_ours_pct=100 * s.lost["final_qA"] / s.requests["final_qA"],
+                        ours_vs_nowait_lost=100 * (s.lost["final_qA"] / s.lost["nowait"] - 1),
+                        ours_vs_nowait_profit=100 * (s.profit["final_qA"] / s.profit["nowait"] - 1),
+                        nowait_vs_reactive_lost=100 * (s.lost["nowait"] / s.lost["reactive"] - 1),
+                        nowait_vs_reactive_profit=100 * (s.profit["nowait"] / s.profit["reactive"] - 1)))
+    return T, pd.DataFrame(per)
+
+
+def study7(RAW):
+    """Stronger learned baselines and hindsight ceiling: decisions/strong_plan.md + amendment 1 (CQL in a second pass)."""
+    check_hashes("decisions/strong_plan.sha256", "decisions/strong_plan_amendment1.sha256")
+    E = []
+    for w in "QN":
+        for mf in sorted(glob.glob(f"{RAW}/runs_strong/{w}_*_meta.csv")) + sorted(glob.glob(f"{RAW}/runs_strong_cql/{w}_*_meta.csv")):
+            E.append(episodes(mf[:-9], w))
+    E = pd.concat(E, ignore_index=True)
+    rows = []
+    for w, d in E.groupby("world"):
+        for X in ["iql_bk", "cql_bk", "sac_gnn", "reactive", "ed_fluid"]:
+            if X not in set(d.policy): rows.append(dict(world=w, arm="final_qA", ref=X, verdict="not run")); continue
+            L, P = boot(d, "lost", "final_qA", X, seed=20270101), boot(d, "profit", "final_qA", X, seed=20270101)
+            v = ("ours beats X" if L["hi"] < 0 and P["lo"] > 0 else "X beats ours" if L["lo"] > 0 and P["hi"] < 0 else "no clear winner")
+            rows.append(dict(world=w, arm="final_qA", ref=X, lost_pct=L["pct"], lost_lo=L["lo"], lost_hi=L["hi"], profit_pct=P["pct"],
+                             profit_lo=P["lo"], profit_hi=P["hi"], n_pairs=L["n_pairs"], verdict=v if X in ("iql_bk", "cql_bk", "sac_gnn") else ""))
+        # hindsight gap, seeds resampled with all regimes kept
+        tot = d.pivot_table(index="seed", columns="policy", values="lost", aggfunc="sum")
+        o, q, r = tot["oracle_q"].to_numpy(), tot["final_qA"].to_numpy(), tot["reactive"].to_numpy()
+        idx = np.random.default_rng(20270101).integers(0, len(o), size=(10000, len(o)))
+        g = (q[idx].sum(1) - o[idx].sum(1)) / (r[idx].sum(1) - o[idx].sum(1)); lo, hi = np.percentile(g, [2.5, 97.5])
+        rows.append(dict(world=w, arm="hindsight_gap", ref="(ours-oracle)/(reactive-oracle)", lost_pct=100 * (q.sum() - o.sum()) / (r.sum() - o.sum()),
+                         lost_lo=100 * lo, lost_hi=100 * hi, n_pairs=len(o)))
+    return pd.DataFrame(rows), E
+
+
 def main():
     RAW, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True)
     check_hashes("decisions/completion_plan.sha256", "decisions/completion_plan_amendment1.sha256")
@@ -119,6 +192,10 @@ def main():
     study2(RAW).to_csv(f"{OUT}/shenzhen_fleet06.csv", index=False)
     s3, tl = study3(RAW); s3.to_csv(f"{OUT}/learned_agents.csv", index=False); tl.to_csv(f"{OUT}/learned_agents_testloop.csv", index=False)
     s4, per = study4(RAW); s4.to_csv(f"{OUT}/nyc_recorded.csv", index=False); per.to_csv(f"{OUT}/nyc_recorded_by_evening.csv", index=False)
+    if len(glob.glob(f"{RAW}/runs_geo/nyc_*_meta.csv")) == 40:
+        s5, per5 = study5(RAW); s5.to_csv(f"{OUT}/geo_recorded.csv", index=False); per5.to_csv(f"{OUT}/geo_recorded_by_evening.csv", index=False)
+    if len(glob.glob(f"{RAW}/runs_strong/*_meta.csv")) == 16:
+        s7, _ = study7(RAW); s7.to_csv(f"{OUT}/strong_baselines.csv", index=False)
     print("wrote", sorted(os.listdir(OUT)))
 
 

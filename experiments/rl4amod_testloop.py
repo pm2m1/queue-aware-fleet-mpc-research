@@ -4,7 +4,7 @@ Only change from upstream: PuLP in place of CPLEX for the rebalancing LP (and ma
 usage: rl4amod_testloop.py --algo sac|a2c --city C --ckpt PATH --out JSON"""
 import argparse, os, sys, json, types
 ap = argparse.ArgumentParser()
-ap.add_argument("--algo", required=True, choices=["sac", "a2c"]); ap.add_argument("--city", required=True)
+ap.add_argument("--algo", required=True, choices=["sac", "a2c", "iql"]); ap.add_argument("--city", required=True)
 ap.add_argument("--ckpt", required=True); ap.add_argument("--out", required=True); ap.add_argument("--episodes", type=int, default=10)
 a = ap.parse_args(); a.ckpt = os.path.abspath(a.ckpt); a.out = os.path.abspath(a.out)
 RL = os.environ["RL4AMOD_DIR"]; sys.path.insert(0, RL); os.chdir(RL)
@@ -34,6 +34,13 @@ if a.algo == "sac":
         batch_size=100, p_lr=1e-3, q_lr=1e-3, alpha=0.3, auto_entropy=False, hidden_size=256, clip=500, checkpoint_path="test", rew_scale=0.01,
         use_LSTM=False, input_size=13, test_episodes=a.episodes, determinisitc_backup=False, pretrained_path=None, only_q_steps=0, wandb=False)
     model = sacmod.SAC(env=env, input_size=13, cfg=m, parser=parser, device=torch.device("cpu"))
+elif a.algo == "iql":
+    import src.algos.iql as iqlmod
+    iqlmod.solveRebFlow = _pulp
+    m = types.SimpleNamespace(name="iql", agent_name="test", cplexpath="None", directory="rl4amod_test", max_episodes=0, no_cuda=True,
+        batch_size=100, p_lr=1e-3, q_lr=1e-3, hidden_size=256, clip=500, checkpoint_path="test", rew_scale=0.01, input_size=13,
+        test_episodes=a.episodes, quantile=0.7, temperature=1.0, clip_score=100, wandb=False)
+    model = iqlmod.IQL(env=env, input_size=13, cfg=m, parser=parser, device=torch.device("cpu"))
 else:
     m = types.SimpleNamespace(name="a2c", agent_name="test", cplexpath="None", directory="rl4amod_test", max_episodes=0, max_steps=20,
         no_cuda=True, p_lr=1e-3, q_lr=1e-3, hidden_size=32, clip=500, checkpoint_path="test", input_size=13, test_episodes=a.episodes, wandb=False)

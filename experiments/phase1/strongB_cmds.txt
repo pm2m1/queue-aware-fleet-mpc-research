@@ -1,0 +1,3 @@
+[ -f $OUT/offline/ckpt/CQL_nyc_brooklyn.pth.done ] || (cd $REPO && RL4AMOD_DIR=$RL4AMOD_DIR OMP_NUM_THREADS=${CQL_THREADS:-4} PYTHONPATH= $PY -W ignore experiments/rl4amod_offline.py --algo cql --out $OUT/offline > $OUT/queue_logs/offline_cql.log 2>&1)
+cp $OUT/offline/ckpt/CQL_nyc_brooklyn.pth $RL4AMOD_DIR/ckpt/CQL_nyc_brooklyn.pth
+[ -f $OUT/rleval/testloop_CQL_nyc_brooklyn.json ] || (cd $REPO && RL4AMOD_DIR=$RL4AMOD_DIR OMP_NUM_THREADS=${CQL_THREADS:-4} PYTHONPATH= $PY -W ignore experiments/rl4amod_testloop.py --algo sac --city nyc_brooklyn --ckpt $OUT/offline/ckpt/CQL_nyc_brooklyn.pth --out $OUT/rleval/testloop_CQL_nyc_brooklyn.json > $OUT/queue_logs/tl_cql.log 2>&1)

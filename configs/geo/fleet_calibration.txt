@@ -1,0 +1,2 @@
+fleet calibration (decisions/geo_plan.md A): strong baseline, stationary, geometric world, seeds 1-3
+1800 -> 13.12% lost; 1900 (1904 = 136 x 14) -> 10.70%; 2000 -> 8.87%. Chosen: 1904 vehicles.
