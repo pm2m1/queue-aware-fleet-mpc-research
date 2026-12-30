@@ -15,7 +15,11 @@ import numpy as np
 import pandas as pd
 from policies.policies_bonus import wrap_bonus
 
+import experiments.run_v12 as v12
 FARES = os.environ.get("FLEET_FARES") or None
+# Module level, not under __main__: macOS starts Pool workers by "spawn", which re-imports this file without running
+# the __main__ block, so anything set only there is lost in the workers (amendment 1 of decisions/study8_plan.md).
+v12.NPZ = os.environ.get("FLEET_MULT") or os.path.join(v13.GEO, "multipliers.npz")
 _geo_build = v13.build_env
 
 
@@ -56,9 +60,6 @@ base.build_env = build_env
 base.make_v3 = wrap_bonus(base.make_v3)    # base.make_v3 is run_v14's oracle-aware factory at this point
 
 if __name__ == "__main__":
-    import experiments.run_v12 as v12
-    if "--mult" in sys.argv:
-        i = sys.argv.index("--mult"); v12.NPZ = os.path.abspath(sys.argv[i + 1]); del sys.argv[i:i + 2]
-    else:
-        v12.NPZ = os.path.join(v13.GEO, "multipliers.npz")     # as run_v13: recorded geographic-Brooklyn evenings
+    if "--mult" in sys.argv:                                  # passed on to spawned workers through the environment
+        i = sys.argv.index("--mult"); os.environ["FLEET_MULT"] = v12.NPZ = os.path.abspath(sys.argv[i + 1]); del sys.argv[i:i + 2]
     base.main()

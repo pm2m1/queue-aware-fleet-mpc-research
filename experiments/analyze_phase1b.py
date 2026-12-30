@@ -161,7 +161,7 @@ def study6b(RAW):
 
 def main():
     RAW, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True)
-    check_hashes("decisions/study8_plan.sha256", "decisions/sumo_plan_amendment2.sha256")
+    check_hashes("decisions/study8_plan.sha256", "decisions/sumo_plan_amendment2.sha256", "decisions/study8_plan_amendment1.sha256")   # later files override earlier hashes
     G = []
     a = part_a(RAW)
     if a: a[0].to_csv(f"{OUT}/study8_fareflip.csv", index=False); a[1].to_csv(f"{OUT}/study8_fareflip_extra.csv", index=False); G += a[2]
