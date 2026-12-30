@@ -8,7 +8,6 @@
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
 \newcommand{\ci}[2]{[#1,\,#2]}
-\newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
 \newtheorem{proposition}{Proposition}
 
 \begin{document}
@@ -168,8 +167,11 @@ Ours vs reactive & all 40 & $-42.7\%$ \ci{$-45.5$}{$-39.9$} & $+18.7\%$ \ci{17.4
 
 \subsection{Rider-centric metrics}
 Table~\ref{tab:rider} reports the tail and spatial view. On the geographic Brooklyn our planner cuts the 95th-percentile
-wait of served riders from 5.3 to 4.1\,min and the worst region's loss rate from 35\% to 27\%. \TODO{recovery time is
-undefined on recorded evenings (no stationary twin); report it for synthetic regimes and SUMO.}
+wait of served riders from 5.3 to 4.1\,min and the worst region's loss rate from 35\% to 27\%. One metric goes the other way. Measured as the time for the waiting backlog to return within 10\%
+of its no-shock level (Study 7 runs), our planner recovers slowest: 9.0 four-minute steps against 7.6--8.7 for the other
+controllers. It keeps riders waiting instead of losing them, so its backlog stays higher for longer; riders lost and the
+P95 wait in the same runs (5.45\,min, lowest of all seven controllers) are the measures that count for riders, but an operator who
+cares about queue length should know this.
 
 \begin{table}[t]
 \caption{Rider metrics on recorded evenings}\label{tab:rider}
@@ -202,8 +204,9 @@ SAC's native setting (pre-registered: ``ours beats X'' iff riders lost lower \em
 excluding 0), our planner beats IQL (riders lost $-30.2\%$ \ci{$-31.1$}{$-29.3$}, profit $+5.3\%$ \ci{5.0}{5.6} in the
 queue world; $-30.9\%$ and $+6.6\%$ without a queue) and SAC-GNN ($-20.9\%$, $+7.7\%$; $-19.7\%$, $+7.1\%$). A
 privileged oracle running our LP on the realised future demand bounds what forecasting could add: our planner closes 74\%
-of the reactive rule's riders-lost gap to that oracle, leaving 25.9\% \ci{23.5}{28.9} open (queue world). \TODO{CQL arm:
-training needs about 65 CPU-hours; evaluated in a second pre-registered pass.}
+of the reactive rule's riders-lost gap to that oracle, leaving 25.9\% \ci{23.5}{28.9} open (queue world). We also trained RL4AMOD's offline CQL agent with the same defaults; it was weak (\$42{,}881 against
+\$50{,}392 for equal distribution, 0 of 10 wins), so our win against it ($-30.5\%$ riders lost, $+28.8\%$ profit) carries no
+weight and is reported only for completeness.
 
 \begin{figure}[t]
 \centering\includegraphics[width=\columnwidth]{fig_learned.png}
