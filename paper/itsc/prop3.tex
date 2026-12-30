@@ -8,13 +8,14 @@ service sets $x_k=\varphi\lambda_k$ with $\varphi=C/\sum_k\lambda_k\tau_k$. Let 
 per car-minute.
 
 \begin{proposition}[Price of look-ahead]\label{prop:look}
-(a) If $m_k$ is non-decreasing in $\tau_k$, the profit-optimal plan serves the fewest riders among all plans that use
+Assume $m_k>0$ and $\varphi<1$. (a) If $m_k$ is strictly increasing in $\tau_k$, the profit-optimal plan serves the fewest riders among all plans that use
 the full capacity, hence no more than reactive service. For two classes ($\tau_A<\tau_B$, $m_A<m_B$, $C\ge\tau_B\lambda_B$)
 the shortfall is exactly $(1-\varphi)\lambda_B(\tau_B/\tau_A-1)$.
-(b) With a backlog of retention $1-p$ and wait cost $\kappa$ per rider-period, an unserved rider costs
-$w=\kappa(1-p)/p$, and the plan serves shortest trips first for every pair of classes iff
+(b) With a backlog of retention $1-p$ and wait cost $\kappa$ per rider-period, and if an unserved rider is never served later
+(a single-period surrogate, not derived from the multi-period LP), an unserved rider costs $w=\kappa(1-p)/p$, and the plan serves shortest trips first for every pair of classes iff
 $w\ge\max_{\tau_k>\tau_j}(f_k\tau_j-f_j\tau_k)/(\tau_k-\tau_j)$; $\beta$ cancels.
-(c) If $m_k$ is non-increasing in $\tau_k$, look-ahead does not cost riders.
+(c) If $m_k$ is non-increasing in $\tau_k$, some profit-optimal plan serves no fewer riders than reactive service.
+These are sufficient conditions; for non-monotone $m$ either outcome can occur.
 \end{proposition}
 \begin{proof}[Sketch]
 The LP is a fractional knapsack filled in decreasing $m_k$. Moving $\delta$ car-minutes from class $j$ to a longer class
@@ -24,7 +25,8 @@ with value $f_k-\beta\tau_k+w$ and with the order reversed. Full proof and 5{,}0
 formula exact to $10^{-14}$) are in the supplement.
 \end{proof}
 
-The sign of $\mathrm{corr}(\tau,m)$ is therefore a one-number test of whether plain look-ahead hurts riders. Over
+Margin need not be exactly monotone in $\tau$ on real fares, so we use the sign of the rank correlation $\mathrm{corr}(\tau,m)$ as a one-number proxy; it is not implied by the
+proposition and can mislead when $m$ is far from monotone. Over
 demand-weighted OD pairs it is $+0.19$ on RL4AMOD Brooklyn and $+0.14$ on Shenzhen (2013-style fares), but $-0.50$ on the
 geographic Brooklyn built from 2024 HVFHV trips, whose fares have a base charge and a falling per-minute rate. We
 registered the resulting prediction, that look-ahead would \emph{not} lose riders on the geographic Brooklyn, before

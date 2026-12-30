@@ -5,6 +5,9 @@
 > **Research version.** This repository extends the hackathon project [pm2m1/queue-aware-fleet-mpc](https://github.com/pm2m1/queue-aware-fleet-mpc)
 > into a research paper ([`paper/main.pdf`](paper/main.pdf)). The hackathon material below is unchanged; the new studies, figures and
 > code are in [Research extension (December 2026)](#research-extension-december-2026).
+>
+> **Phase 1 (ITSC 2027):** Proposition 3, three new pre-registered studies and a 5-page ITSC draft are in
+> [Phase 1: ITSC 2027 studies](#phase-1-itsc-2027-studies-december-2026).
 
 ![Python 3.11](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)
 ![Simulator: RL4AMOD](https://img.shields.io/badge/simulator-RL4AMOD-555)
@@ -58,6 +61,7 @@ Full tables, including the checks that failed, are in [docs/results.md](docs/res
 - [How it works](#how-it-works)
 - [Results](#results)
 - [Research extension (December 2026)](#research-extension-december-2026): pre-registered studies, recorded NYC shocks, learned baselines, paper
+- [Phase 1: ITSC 2027 studies (December 2026)](#phase-1-itsc-2027-studies-december-2026): Proposition 3, geographic Brooklyn, SUMO, offline RL, rider metrics
 - [Live demo](#live-demo)
 - [Quick start](#quick-start)
 - [Repository layout](#repository-layout)
@@ -450,6 +454,296 @@ The 6-page draft is [`paper/main.pdf`](paper/main.pdf) (source: [`paper/main.tex
 Bhandari and Bibek Chaudhary at the Optiver Perceptron Hackathon (IIT Bombay Techfest), and the research extension
 builds on that shared code base. Simulator, city data and the published SAC-GNN agent:
 [RL4AMOD](https://github.com/StanfordASL/RL4AMOD). Trip records: [NYC Taxi & Limousine Commission](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page).
+
+## Phase 1: ITSC 2027 studies (December 2026)
+
+> Everything above this section is unchanged. This section adds what the second research phase produced: one new
+> proposition, three new pre-registered studies (5, 6, 7), rider-centric metrics, an exploratory patience sweep for a
+> follow-up paper, and a shorter IEEE ITSC 2027 draft ([`paper/itsc/main.pdf`](paper/itsc/main.pdf)). The raw episodes are
+> attached to release [`v3.0-itsc`](https://github.com/pm2m1/queue-aware-fleet-mpc-research/releases/tag/v3.0-itsc).
+> Target: IEEE ITSC 2027 (deadline 1 March 2027).
+
+### What Phase 1 asked
+
+The research extension above left one open question. In synthetic surges on RL4AMOD Brooklyn, look-ahead without a
+backlog lost about 10% **more** riders than the hand-written reactive rule. On the two real NYC surges it was a null.
+Phase 1 asked four things:
+
+- **Why?** When does profit-seeking look-ahead cost riders, and can that be predicted before running anything? (Proposition 3)
+- **Real geography.** Does the result hold on a Brooklyn built from real TLC zones, real 2024 fares and 40 recorded evenings? (Study 5)
+- **Vehicles, not flows.** Does the rider gain survive a vehicle-based traffic simulator? (Study 6, SUMO)
+- **Stronger baselines.** Does it beat offline RL agents trained on RL4AMOD's own data, and how far is it from a perfect forecast? (Study 7)
+
+### Phase 1 at a glance
+
+![Phase 1 summary: riders lost and profit for eight pre-registered comparisons across Studies 5, 6 and 7.](docs/images/phase1_summary.png)
+
+*Riders lost (a) and profit (b), first-named arm vs second. Every comparison is pre-registered and run on fresh seeds.
+Study 5 intervals resample evenings (40 evenings × 5 seeds); Study 6 and 7 intervals resample seeds (10,000 resamples,
+ratio of totals). Open marker: the CQL agent, which scored below equal distribution in RL4AMOD's own test loop, so the
+win against it carries no weight.*
+
+| Study | What it tested | Result | Verdict |
+|---|---|---|---|
+| **5. Geographic Brooklyn, 40 recorded evenings** (Apr 2024 – Dec 2025) | Ours vs no-wait look-ahead, all evenings | **−17.2%** [−18.2, −16.4] riders lost, **−2.3%** [−2.9, −1.9] profit. Fewer riders lost on all 40 evenings | Rider gain supported. Profit non-inferiority (−0.5%) **failed** |
+| | No-wait vs reactive, 23 surge evenings (Prop. 3 prediction) | **−29.7%** [−32.6, −26.9] riders lost, +20.1% profit. Look-ahead lost fewer riders on every evening | Registered prediction ("look-ahead will not lose more") **held** |
+| | Ours vs reactive, all evenings | −42.7% [−45.5, −39.9] riders lost, +18.7% profit | Secondary |
+| **6. SUMO LuST Luxembourg**, 50 cars per region | Ours vs no-wait look-ahead | **−18.5%** [−19.9, −17.1] riders lost (17.4% vs 21.4% of requests), **−0.97%** [−1.29, −0.68] profit | Rider gain **replicates** |
+| | Ours vs equal distribution / reactive | −15.6% / −14.5% riders lost, +12.0% / +14.6% profit | Secondary |
+| | Surge regime only, ours vs no-wait | −9.6% riders lost, +0.38% profit | Secondary |
+| **7. Stronger baselines**, RL4AMOD Brooklyn, queue world (no-queue world in brackets) | Ours vs offline IQL | −30.2% [−31.1, −29.3] riders lost, +5.3% profit (−30.9%, +6.6%) | Ours beats IQL |
+| | Ours vs published SAC-GNN | −20.9% [−22.3, −19.6], +7.7% (−19.7%, +7.1%) | Ours beats SAC-GNN |
+| | Ours vs offline CQL | −30.5%, +28.8% (−33.3%, +38.4%) | Weak baseline, no weight |
+| | Gap to a perfect-forecast oracle | Ours leaves 25.9% [23.5, 28.9] of the reactive rule's riders-lost gap to the oracle open (23.6% without a queue), so it closes about 74% (76%) | Reported, not a test |
+
+IQL is a real baseline: in RL4AMOD's own test loop it earns $56,861 against $50,392 for equal distribution (10 of 10
+wins), more than the published SAC-GNN. CQL, trained with the same defaults, earns $42,881 there (0 of 10 wins).
+
+### Proposition 3: when look-ahead costs riders
+
+Think of one planning period in which there are more requests than car-minutes. A planner that maximises profit and
+treats unserved riders as gone fills its capacity with the trips that earn most **per car-minute**. If those are the long
+trips, it serves fewer riders than a rule that serves everyone in proportion: a long trip uses the car-minutes of several
+short ones. If short trips earn more per minute, the effect reverses.
+
+- **(a)** If net margin per car-minute rises with trip time (and capacity binds), the profit-optimal plan serves the
+  fewest riders of any plan that uses the full capacity. For two trip classes the shortfall is exactly
+  (1 − φ) λ_B (τ_B / τ_A − 1).
+- **(b)** Pricing waiting riders (wait cost κ, retention 1 − p) adds w = κ(1 − p)/p to every rider served. Above a
+  threshold that depends only on fares and trip times, the plan serves shortest trips first. This is a single-period
+  surrogate, not derived from the multi-period LP.
+- **(c)** If margin per car-minute falls with trip time, look-ahead does not cost riders.
+
+These are sufficient conditions, not an "if and only if". The proposition itself is a fractional-knapsack argument; the
+contribution is the planner-level statement and the pre-registered test. The sign of the rank correlation between trip
+time and margin per car-minute is used as a one-number proxy:
+
+| Scenario | Fares | corr(trip time, margin per minute) | Predicted effect of look-ahead on riders when capacity binds |
+|---|---|---:|---|
+| RL4AMOD Brooklyn | 2013-style taxi fares | +0.19 | costs riders |
+| RL4AMOD Shenzhen | RL4AMOD fares | +0.14 | costs riders |
+| Geographic Brooklyn | 2024 ride-hail fares (base charge, falling per-minute rate) | **−0.50** | does not cost riders |
+
+The prediction for the geographic Brooklyn was written into [`decisions/geo_plan_amendment1.md`](decisions/geo_plan_amendment1.md)
+and hashed before any of its counts or runs. It held strongly (look-ahead lost 29.7% fewer riders on surges).
+
+How strong is the support? Honestly, partial. On RL4AMOD's own fares (positive correlation) look-ahead lost more riders
+only in the synthetic surge (+10.1%) and shock + drift (+14%) regimes. Over all eight synthetic regimes it lost 3.3%
+fewer, and over the 8 rank-matched NYC evenings 6.8% [−7.8, −5.9] fewer. That fits "the penalty appears when capacity
+binds", but the confirming case is one network that also differs in geography, fleet and demand. A controlled test
+(the same geographic Brooklyn with the fare table's sign flipped) is the next step.
+
+**Prior work.** Trip-length selection driven by revenue is known on the driver side:
+- taxi drivers who see destinations shift toward longer trips ([Wang, Wu & Zhu 2019](https://doi.org/10.1287/mksc.2019.1187));
+- airport drivers decline low-earning trips in FIFO queues ([Castro et al. 2022](https://doi.org/10.1145/3490486.3538353));
+- per-minute surge payments make drivers reject trips by length ([Garg & Nazerzadeh 2022](https://doi.org/10.1287/mnsc.2021.4058)).
+
+Those papers study individual drivers and fix incentives through pay or queue design. Proposition 3 is the analogue for a
+central planner, where no driver chooses. Statement, proof and checks:
+[`statistics/extension/PROPOSITION3.md`](statistics/extension/PROPOSITION3.md) (5,000 random instances, no violation;
+the two-class formula is exact to 1e-14).
+
+### Study 5: the geographic Brooklyn and 40 recorded evenings
+
+The RL4AMOD Brooklyn has no published mapping to real NYC zones, so Study 4 had to rank-match regions. Study 5 builds a
+Brooklyn from scratch:
+
+- **Regions.** The 61 Brooklyn TLC taxi zones, grouped into 14 contiguous regions by connectivity-constrained Ward clustering.
+- **Demand, fares, times.** Region-pair demand, median fares and median trip times from intra-Brooklyn high-volume
+  for-hire requests, January–March 2024, 19:00–23:00.
+- **Fleet.** 1,904 cars (14 × 136, rounded up from 1,900, the smallest multiple of 100 at which plain look-ahead loses at most
+  11% of riders without shocks, RL4AMOD Brooklyn's level; [`configs/geo/fleet_calibration.txt`](configs/geo/fleet_calibration.txt)).
+- **Evenings.** All 640 evenings of April 2024 – December 2025 were scored by how far each region's demand moved from its
+  usual level. The 40 most disrupted were kept: 23 surges (New Year's Eves, Halloweens and others) and 17 others (mostly
+  slumps such as Christmas Day).
+- **Runs.** 40 evenings × 5 fresh seeds × 3 arms = 600 episodes, no solver failure.
+
+<p align="center"><img src="paper/itsc/fig_geo.png" alt="Per-evening change in riders lost on 40 recorded evenings: (a) our planner vs no-wait look-ahead, (b) no-wait look-ahead vs the reactive rule; surge evenings and other evenings marked separately." width="60%"></p>
+
+*Each dot is one recorded evening (ratio of totals over 5 seeds), sorted by the share of riders our planner loses.
+(a) Our planner vs no-wait look-ahead: fewer riders lost on all 40 evenings. (b) No-wait look-ahead vs the reactive rule:
+fewer riders lost on all 40, as Proposition 3 predicts for these fares. Negative is better for the first-named arm.*
+
+What changed compared with RL4AMOD's Brooklyn: with long trips no longer the most profitable, keeping waiting riders now
+costs profit (−2.3%). The wait cost κ = $4 is an operator's choice; the trade-off curve over κ has not been run yet.
+
+### Rider-centric metrics
+
+Riders lost is one number. These add the tail, the worst-served area, and how fast the queue clears
+([`experiments/rider_metrics.py`](experiments/rider_metrics.py)).
+
+| Setting | Arm | Riders lost | P95 wait (min) | Gini of regional loss | Worst region lost | Recovery (steps) |
+|---|---|---:|---:|---:|---:|---:|
+| Geographic Brooklyn, 40 evenings | **ours** | **20.9%** | **4.1** | 0.25 | **26.6%** | – |
+| | no-wait | 25.2% | 5.3 | 0.30 | 35.4% | – |
+| | reactive | 36.4% | 6.5 | 0.24 | 50.0% | – |
+| Study 7, queue world (4-min steps) | **ours** | **16.1%** | **5.45** | 0.40 | 54.8% | 9.0 |
+| | oracle (perfect forecast) | 15.2% | 5.5 | 0.42 | 61.8% | 7.7 |
+| | reactive | 18.9% | 5.8 | 0.39 | 61.1% | 8.7 |
+| | SAC-GNN | 20.4% | 6.4 | 0.50 | 49.4% | 8.3 |
+| | IQL | 23.1% | 6.55 | 0.55 | 79.2% | 7.9 |
+| | CQL | 23.2% | 9.35 | 0.38 | 78.8% | 8.0 |
+| | equal distribution | 25.9% | 6.6 | 0.39 | 47.0% | 7.6 |
+
+Where ours does **not** win:
+- **Recovery is the slowest.** It takes 9.0 steps for the waiting queue to return within 10% of its no-shock level,
+  against 7.6–8.7 for the others. It keeps riders waiting instead of losing them, so the queue stays longer.
+- **Equity is not better.** Its Gini of regional loss rates is about the reactive rule's in both settings. In Study 7 its
+  worst region loses 54.8% of riders, more than equal distribution (47.0%) or SAC-GNN (49.4%).
+
+### Study 6: vehicle-based replication in SUMO
+
+- **Scenario.** RL4AMOD's mesoscopic SUMO scenario of Luxembourg (LuST): individual vehicles on queue-based road links,
+  8 regions, 07:00–09:00, one-minute decisions. Riders leave after 10 min of waiting.
+- **Design.** 4 controllers × 3 regimes (stationary, ×3 surge in two regions, ×0.25 collapse) × fresh seeds 3300–3304.
+  The primary fleet of 50 cars per region was fixed on a development seed, where no-wait look-ahead lost 10.0% of riders
+  under stationary demand ([`decisions/sumo_plan_amendment1.md`](decisions/sumo_plan_amendment1.md)).
+- **Execution.** All 120 runs ran in Docker (linux/amd64, SUMO 1.20.0, the version RL4AMOD's code expects). SUMO 1.29 was
+  tried first and rejected before any study run: on the same test it lost 560 riders instead of 117. A Docker test
+  matched the cloud run exactly (2,037 requests, 1,920 served, 117 lost, profit 19,752.597). Every planner step solved in
+  time (0 solver failures, 2.1–4.8 s per step).
+- **The crash.** At RL4AMOD's default 90 cars per region, 21 of 60 runs crashed: SUMO 1.20 segfaults after repeated
+  "No route for vehicle" warnings on one unreachable road edge (`--32698#0`) of the published scenario. The crash is
+  deterministic per seed and was reproduced natively on x86. It is **uneven by arm**: ours 5 (all in the surge), no-wait 1,
+  equal distribution 5, reactive 10. That setting is reported only on the 5 seed × regime cells where all four arms
+  finished ([`statistics/extension/sumo_lust_completeness.csv`](statistics/extension/sumo_lust_completeness.csv)). Full
+  record: [`decisions/sumo_note_runtime.md`](decisions/sumo_note_runtime.md).
+
+### Exploratory: is planning patience a performative parameter? (NeurIPS track)
+
+Not pre-registered, development seeds 1–3 only. The planner's patience parameter p is fitted from abandonments, but
+which riders get the chance to abandon depends on the plan that p produces. Refitting after each deployment converges to
+a self-consistent value p_PS that need not be the value p_PO that gives the best decisions
+([`decisions/dfl_design.md`](decisions/dfl_design.md), [`experiments/analyze_dflx.py`](experiments/analyze_dflx.py)).
+
+| True rider world | Regime | Best planning p (objective J) | Refit fixed point p_PS | J lost at p_PS |
+|---|---|---:|---:|---:|
+| geometric p = 0.1 | stationary / surge | 0.1 / 0.1 | 0.10 / 0.10 | 0% / 0% |
+| geometric p = 0.3 | stationary / surge | 0.45 / 0.2 | 0.30 / 0.30 | 0.07% / 0.84% |
+| geometric p = 0.6 | stationary / surge | 0.6 / 0.3 | 0.60 / 0.60 | 0% / 0.69% |
+| 6-min deadline | stationary / surge | 0.3 / 0.1 | 0.12 / 0.16 | 0.81% / 1.43% |
+
+J = profit − $4 × waiting rider-steps, realised in the true world. The effect has the expected sign but is about 1% of
+the objective. Under surge, the best planning p is about half the true p in 3 of 4 worlds. Verdict: weak go, re-assessed
+in mid-March 2027. Any claim needs its own pre-registration on fresh seeds.
+
+### How Phase 1 plugs into the pipeline
+
+New parts are drawn in blue. As before, every earlier runner and controller is reused unchanged.
+
+```mermaid
+flowchart TB
+    subgraph DATA["Demand and scenarios"]
+        direction LR
+        RL["RL4AMOD Brooklyn"]
+        HV["NYC TLC HVFHV trips<br/>2024-2025"] --> GEO["Geographic Brooklyn<br/>configs/geo/"]
+        LUST["RL4AMOD SUMO LuST<br/>Luxembourg"]
+    end
+    subgraph CTRL["Controllers"]
+        direction LR
+        Q["Queue-aware MPC (ours)"]
+        NW["No-wait look-ahead"]
+        R["Reactive / equal distribution"]
+        OR["Hindsight oracle<br/>policies_oracle.py"]
+        OFF["Offline IQL / CQL<br/>rl4amod_offline.py"]
+        SAC["Published SAC-GNN"]
+    end
+    subgraph RUN["Runners"]
+        direction LR
+        V12["run_v12"] --> V13["run_v13<br/>geographic Brooklyn"] --> V14["run_v14<br/>+ oracle arm"]
+        SB["sumo_bridge.py"] --> RS["run_sumo.py"]
+    end
+    subgraph OUT["Analysis"]
+        direction LR
+        AE["analyze_extension.py<br/>study5/6/7"] --> ST["statistics/extension/"]
+        RM["rider_metrics.py"] --> ST
+        DF["analyze_dflx.py<br/>exploratory"] --> ST
+        ST --> P["paper/itsc/"]
+    end
+    P3["Proposition 3<br/>fare-table prediction"] -. registered before Study 5 .-> AE
+    DATA --> RUN
+    CTRL --> RUN
+    RUN --> OUT
+
+    classDef new fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
+    class HV,GEO,LUST,OR,OFF,V13,V14,SB,RS,AE,RM,DF,P,P3 new
+```
+
+### New files in Phase 1
+
+```text
+policies/policies_oracle.py         hindsight reference: the queue-aware LP fed the realised future demand
+experiments/
+├── run_v13.py                      run_v12 + the geographic Brooklyn and its recorded multipliers
+├── run_v14.py                      run_v13 + the oracle arm (Study 7)
+├── rl4amod_offline.py              trains RL4AMOD's IQL / CQL with its own loops and defaults (PuLP for CPLEX), resumable
+├── sumo_bridge.py, run_sumo.py     our controllers inside RL4AMOD's SUMO environment (Study 6)
+├── rider_metrics.py                P95 wait, zone Gini, worst zone, recovery time from stored episodes
+├── analyze_dflx.py                 exploratory patience sweep (NeurIPS track)
+└── phase1/run_phase1.sh            resumable runner for every Phase 1 lane; *_cmds.txt hold the exact commands
+configs/geo/                        geographic Brooklyn: zones → regions, fares, travel times, multipliers, evening scores
+configs/strong/                     Study 7 arms (pass A without CQL, pass B CQL only)
+configs/dfl/                        exploratory sweep grid
+decisions/                          geo, sumo and strong plans, amendments, hashes, fresh-seed checks, SUMO runtime note
+statistics/extension/               geo_recorded*.csv, sumo_lust*.csv, strong_baselines.csv, rider_metrics*.csv,
+                                    dflx_exploratory*.csv, PROPOSITION3.md
+paper/itsc/                         ITSC 2027 draft: main.tex, prop3.tex, refs.bib, figures, main.pdf
+docs/images/phase1_summary.png      the summary figure above
+```
+
+### Reproducing Phase 1
+
+```bash
+# 1. Regenerate the tables from the raw episodes (studies 1-4 need the v2.0-research files too)
+gh release download v2.0-research --pattern raw_results_extension.zip
+gh release download v3.0-itsc --pattern 'raw_results_*.zip'
+for z in raw_results_*.zip; do unzip -o "$z" -d RAW; done
+# RAW must now hold runs_geo/, runs_sumo/, runs_strong/ and runs_strong_cql/ beside the earlier folders
+python experiments/analyze_extension.py RAW statistics/extension
+python experiments/analyze_dflx.py RAW/runs_dflx statistics/extension/dflx_exploratory.csv
+
+# 2. Or rerun from scratch (resumable; each lane skips work that already exists)
+git clone https://github.com/StanfordASL/RL4AMOD && (cd RL4AMOD && git checkout 76bea1b)
+export REPO=$PWD RL4AMOD_DIR=$PWD/../RL4AMOD OUT=$PWD/../phase1_out PY=$(which python) JOBS=8
+bash experiments/phase1/run_phase1.sh geo        # Study 5: 600 episodes
+bash experiments/phase1/run_phase1.sh iql        # train IQL + RL4AMOD test loop
+CQL_THREADS=8 bash experiments/phase1/run_phase1.sh cql   # train CQL (about 11 h on 15 cores)
+bash experiments/phase1/run_phase1.sh eval       # Study 7 pass A (all arms but CQL)
+bash experiments/phase1/run_phase1.sh evalcql    # Study 7 pass B (CQL only)
+bash experiments/phase1/run_phase1.sh sumo       # Study 6: run inside a linux/amd64 container with SUMO 1.20.0
+```
+
+For Study 6 use SUMO 1.20.0 (`eclipse-sumo`, `traci`, `sumolib` 1.20.0). On macOS the 1.20 wheel does not load, so the
+runs here used a `linux/amd64` Docker image with Python 3.11, SUMO 1.20.0, torch 2.15.0 (CPU) and torch_geometric
+2.8.1; the exact package versions are listed in [`decisions/sumo_note_runtime.md`](decisions/sumo_note_runtime.md).
+Do not use SUMO 1.29: it changes the results.
+
+### Honest status after Phase 1
+
+What holds:
+- **Fewer riders lost than look-ahead without a backlog** in every setting tried: two RL4AMOD cities, rank-matched and
+  geographic recorded NYC, and a vehicle-based SUMO model (−8.6% to −18.5%).
+- **Beats every serious learned baseline tried**, including offline IQL trained on RL4AMOD's own data.
+- **The look-ahead puzzle has an explanation** that predicted the sign on a new network before the run.
+
+What does not, or not yet:
+- **Not free everywhere.** Profit +0.3% on RL4AMOD Brooklyn, but −2.3% on the geographic Brooklyn (pre-registered
+  non-inferiority failed) and −0.97% in SUMO.
+- **Proposition 3 is a sufficient condition with partial support.** The correlation is a proxy, and the clean
+  confirmation is on one network. The fare-flip control has not been run.
+- **Equity and recovery are not wins.** See the rider-metrics table.
+- **SUMO covers one city, three regimes, five seeds**, and the default fleet setting crashes unevenly by arm.
+- **The learned agents use RL4AMOD's defaults and never see the backlog.**
+- **The method is assembled from known parts.** The contribution is the condition, the attribution and the
+  pre-registered tests.
+
+### ITSC paper status
+
+[`paper/itsc/main.pdf`](paper/itsc/main.pdf) (source [`paper/itsc/main.tex`](paper/itsc/main.tex),
+[`paper/itsc/prop3.tex`](paper/itsc/prop3.tex), [`paper/itsc/refs.bib`](paper/itsc/refs.bib)) is a complete 5-page
+draft that has been through one independent critical read. Still to do before 1 March 2027: the fare-flip control for
+Proposition 3, a κ sweep (profit–riders trade-off), and a learned-agents figure that shows IQL. Same authorship as
+above: Parth Mishra, with thanks to hackathon teammates Nirdesh Bhandari and Bibek Chaudhary.
 
 ## Live demo
 
