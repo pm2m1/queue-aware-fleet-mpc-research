@@ -46,7 +46,10 @@ def part_a(RAW):
     rf = F[F.policy == "reactive"].set_index(["scenario", "seed"]).lost
     ro = O[O.policy == "reactive"].set_index(["scenario", "seed"]).lost
     inv = float((rf - ro.reindex(rf.index)).abs().max())
-    assert inv < 1e-6, f"reactive differs between fare tables by {inv}: stop and explain"
+    # The pre-registered gate assumed the reactive rule ignores fares. It does not: like every non-planner arm in run_v11,
+    # it serves riders by RL4AMOD's fare-maximising matching (policies.greedy_match), so who it serves depends on the
+    # fare table; only its rebalancing ignores fares. Explained in decisions/study8_plan_amendment2.md; reported, not asserted.
+    react_change = 100 * (rf.sum() / ro.reindex(rf.index).sum() - 1)
     rows = []
     for tab, E in [("flip", F), ("original", O)]:
         for x, ref in [("nowait", "reactive"), ("final_qA", "nowait"), ("final_qA", "reactive")]:
@@ -72,7 +75,8 @@ def part_a(RAW):
                                value=trip(F, "nowait") - trip(F, "reactive"), lo=np.nan, hi=np.nan),
                           dict(part="a", quantity="S8a3 mean served trip (min), nowait - reactive, original",
                                value=trip(O, "nowait") - trip(O, "reactive"), lo=np.nan, hi=np.nan),
-                          dict(part="a", quantity="gate: max |reactive lost(flip) - lost(original)|", value=inv, lo=np.nan, hi=np.nan)])
+                          dict(part="a", quantity="gate (premise wrong, amendment 2): max |reactive lost(flip) - lost(original)| per evening-seed", value=inv, lo=np.nan, hi=np.nan),
+                          dict(part="a", quantity="reactive riders lost, flip vs original (%), descriptive", value=react_change, lo=np.nan, hi=np.nan)])
     return T, extra, [gates(F, "a_flip"), gates(O, "a_original")]
 
 
@@ -161,7 +165,7 @@ def study6b(RAW):
 
 def main():
     RAW, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True)
-    check_hashes("decisions/study8_plan.sha256", "decisions/sumo_plan_amendment2.sha256", "decisions/study8_plan_amendment1.sha256")   # later files override earlier hashes
+    check_hashes("decisions/study8_plan.sha256", "decisions/sumo_plan_amendment2.sha256", "decisions/study8_plan_amendment1.sha256", "decisions/study8_plan_amendment2.sha256")   # later files override earlier hashes
     G = []
     a = part_a(RAW)
     if a: a[0].to_csv(f"{OUT}/study8_fareflip.csv", index=False); a[1].to_csv(f"{OUT}/study8_fareflip_extra.csv", index=False); G += a[2]
