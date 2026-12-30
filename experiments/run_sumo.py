@@ -2,6 +2,11 @@
 Every minute RL4AMOD's environment calls its matching step; we hook it so that each controller decides who is served
 (planner arms: the planner's passenger flows; ed/reactive: RL4AMOD's fare-maximising matching LP) and then where idle
 taxis go. Riders are SUMO reservations that leave after 10 min of waiting.
+Study 6 amendment 2 (decisions/sumo_plan_amendment2.md) adds three opt-in options; without them a run is unchanged:
+  --reachable-only        keep only taxi-reachable road edges in each region (experiments/sumo_bridge.restrict_to_reachable)
+  --rider-world geometric each rider who has waited at least one minute leaves with probability 0.112 per minute
+                          (= 0.3 per 3-min step), with a 60-min cap instead of the 10-min deadline
+  --arm oracle            the queue-aware LP fed the realised future requests (privileged ceiling, as in Study 7)
 usage: run_sumo.py --arm final_qA --regime surge --seed 3300 --out OUT.json"""
 import os, sys, json, time, argparse
 import numpy as np
@@ -15,7 +20,10 @@ SPECS = {
                    prior=0.5, mode="mean"),
     "reactive": dict(kind="reactive_fluid", k=9),
     "ed": dict(kind="ed"),
+    "oracle": dict(kind="queue_mpc", est="oracle", cusum_h=5.0, H=60, S=1, sigma=0.1, unc="fixed", p_plan=1 - 0.7 ** (1 / 3),
+                   wait_cost=4.0 / 3, oracle_q=True),
 }
+P_GEOM = 1 - 0.7 ** (1 / 3)
 
 
 class ArraysSumo:
@@ -51,6 +59,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--arm", required=True); ap.add_argument("--regime", required=True)
     ap.add_argument("--seed", type=int, required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--duration", type=int, default=2); ap.add_argument("--t-shock", type=int, default=30); ap.add_argument("--acc-init", type=int, default=90)
+    ap.add_argument("--reachable-only", action="store_true"); ap.add_argument("--rider-world", default="deadline", choices=["deadline", "geometric"])
     a = ap.parse_args(); a.out = os.path.abspath(a.out)
     import traci
     from policies.policies import Obs, greedy_match
@@ -59,7 +68,8 @@ def main():
     from src.envs.sim import sumo_env
     spec = SPECS[a.arm]
     np.random.seed(a.seed)
-    env, cfg = make_env(a.seed, duration=a.duration, acc_init=a.acc_init)
+    env, cfg = make_env(a.seed, duration=a.duration, acc_init=a.acc_init, max_wait=60 if a.rider_world == "geometric" else 10,
+                        reachable_only=a.reachable_only)
     sc = env.scenario; n = env.nregion; T = a.duration * 60; Tm = T + sc.thorizon + 70
     lam = np.zeros((Tm, n, n))
     for (i, j), d in sc.demand_input.items():
@@ -74,7 +84,12 @@ def main():
         for t in list(d.keys()):
             if 0 <= t < Tm: d[t] = d[t] * m[t, i]
     prof = lam.copy()
-    pol = None if a.arm == "ed" else make_rl4amod(spec, seed=1_000_000 + a.seed)
+    if a.arm == "oracle":
+        from policies.policies_oracle import make_oracle
+        pol = make_oracle(spec, seed=1_000_000 + a.seed)
+    else:
+        pol = None if a.arm == "ed" else make_rl4amod(spec, seed=1_000_000 + a.seed)
+    rng_ab = np.random.default_rng(20270105 + a.seed)          # abandonment draws, the same stream for every arm
     counts = dict(removed_wait=0, removed_route=0)
     _remove = traci.person.remove
 
@@ -83,6 +98,17 @@ def main():
         else: counts["removed_wait"] += 1
         return _remove(personID, reason, *args) if reason is not None else _remove(personID)
     sumo_env.traci.person.remove = counting_remove
+    if a.rider_world == "geometric":
+        _get_demand = sumo_env.AMoD.get_demand_attr
+
+        def geometric_get_demand(env_):
+            for trip in traci.person.getTaxiReservations(3):
+                if trip.state >= 4 or not trip.persons: continue
+                p = trip.persons[0]
+                if traci.person.getWaitingTime(p) >= 60 and rng_ab.random() < P_GEOM:
+                    counting_remove(p)
+            return _get_demand(env_)
+        sumo_env.AMoD.get_demand_attr = geometric_get_demand
     Y = np.zeros((Tm, n)); seen = set(); state = dict(reb=None); lat = []
 
     def hook(env_, demandAttr=[], CPLEXPATH=None, PATH='', platime_endorm='linux'):
@@ -102,7 +128,13 @@ def main():
         H = int(spec["H"]); dacc = np.zeros((max(H, 31) + 1, n))
         for k in range(1, dacc.shape[0]):
             for i in range(n): dacc[k, i] = env_.dacc[i].get(t + env_.tstep + k, 0.0)
-        o = Obs(t, acc, dacc, Dnow, Y[:t + 1], prof, arr); o.Qage = None; o.Dnew = None
+        fut = None
+        if a.arm == "oracle":                                     # realised requests of the next H minutes
+            fut = np.zeros((H, n, n))
+            for (i, j), d in env_.demand.items():
+                if i != j:
+                    for k in range(H): fut[k, i, j] = d.get(t + k, 0.0)
+        o = Obs(t, acc, dacc, Dnow, Y[:t + 1], prof, arr, future=fut); o.Qage = None; o.Dnew = None
         s0 = time.perf_counter(); pax, reb = pol.plan(env_, o); lat.append(time.perf_counter() - s0)
         pax = np.minimum(np.floor(pax + 1e-6), Dnow)
         out = pax.sum(1); over = out > acc + 1e-9
@@ -134,7 +166,8 @@ def main():
                removed_wait=counts["removed_wait"], removed_route=counts["removed_route"],
                lost=int(requests - served), profit=float(profit), run_s=time.time() - t0,
                latency_mean_s=float(np.mean(lat)) if lat else None, zones=Z,
-               solver_failures=int(getattr(pol, "fail", 0)) if pol is not None else 0, acc_init=a.acc_init)
+               solver_failures=int(getattr(pol, "fail", 0)) if pol is not None else 0, acc_init=a.acc_init,
+               rider_world=a.rider_world, reachable_only=a.reachable_only, removed_edges=getattr(env, "removed_edges", {}))
     json.dump(res, open(a.out, "w")); print(res)
 
 

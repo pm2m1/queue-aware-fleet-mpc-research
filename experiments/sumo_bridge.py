@@ -24,7 +24,32 @@ def matching_pulp(env, demandAttr=[], CPLEXPATH=None, PATH='', platime_endorm='l
     return [flow[i, j] for i, j in env.edges]
 
 
-def make_env(seed, duration=2, demand_ratio=0.8, acc_init=90, max_wait=10, num_regions=8):
+MIN_STOP_EDGE_M = 50.0     # centre edges where riders appear and taxis park must hold a few stopped taxis
+
+
+def restrict_to_reachable(sc):
+    """Study 6 amendment 2: keep only road edges in the largest strongly connected component of the taxi-usable network.
+    In RL4AMOD's LuST regions, region 4's centre node has an in-edge ('--32698#0') and an out-edge ('-32698#0') that taxis
+    cannot route to or from; riders and rebalancing stops placed there make SUMO 1.20 segfault. Each region's lists keep
+    their order, so the random draws of every other region are unchanged. Returns {region: [removed edge ids]}."""
+    import networkx as nx
+    net = sc.sumo_net; G = nx.DiGraph()
+    for e in net.getEdges():
+        if e.allows("taxi"):
+            G.add_node(e.getID())
+            for t in e.getOutgoing():
+                if t.allows("taxi"): G.add_edge(e.getID(), t.getID())
+    S = max(nx.strongly_connected_components(G), key=len); removed = {}
+    for k, r in enumerate(sc.regions_sumo):
+        for key in ("in_edges", "out_edges", "edges"):
+            ok = (lambda e: e.getID() in S) if key == "edges" else (lambda e: e.getID() in S and e.getLength() >= MIN_STOP_EDGE_M)
+            keep = [e for e in r[key] if ok(e)]
+            if keep and len(keep) < len(r[key]):
+                removed.setdefault(k, []).extend(e.getID() for e in r[key] if e.getID() not in S); r[key] = keep
+    return removed
+
+
+def make_env(seed, duration=2, demand_ratio=0.8, acc_init=90, max_wait=10, num_regions=8, reachable_only=False):
     os.chdir(RL)
     from src.envs.sim import sumo_env
     sumo_env.AMoD.matching = matching_pulp
@@ -38,6 +63,7 @@ def make_env(seed, duration=2, demand_ratio=0.8, acc_init=90, max_wait=10, num_r
                            acc_init=acc_init, sd=seed, demand_ratio=demand_ratio, time_start=7, time_horizon=10,
                            duration=duration, tstep=1, max_waiting_time=max_wait)
     env = sumo_env.AMoD(sc, cfg=cfg, beta=cfg.beta)
+    env.removed_edges = restrict_to_reachable(sc) if reachable_only else {}
     return env, cfg
 
 

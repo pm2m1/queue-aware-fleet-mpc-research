@@ -1,0 +1,3 @@
+Seeds 3500-3539 (Study 8) and 3600-3604 (Study 6 amendment 2): no stored result uses them. Scan of every *_meta.csv in the raw results (2026-12-30): seeds used in
+3000-3999 before this study are 3000-3024, 3100-3109, 3200-3204, 3400-3409; SUMO JSON runs used 3300-3304.
+Development seed 9990 was used only for the code smoke test.
