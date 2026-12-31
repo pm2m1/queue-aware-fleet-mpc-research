@@ -1,0 +1,4 @@
+part,episodes,solver_failures,max_conserv_err,max_service_excess,max_abs_diff_lost
+flip,345.0,0.0,2.273736754432321e-12,1.7763568394002505e-14,
+original,345.0,0.0,2.273736754432321e-12,1.9539925233402755e-14,
+G9 reactive_prop invariance,,,,,0.0

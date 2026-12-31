@@ -1,0 +1,12 @@
+quantity,value,lo,hi
+"S9c log-ratio change (flip - original), nowait/reactive_prop riders lost",0.2513615114635033,0.2303054942855615,0.2727888770689017
+"S9e mean served trip (min), nowait - reactive_prop, flip",2.03732188552193,,
+"S9e mean served trip (min), reactive - reactive_prop, flip",2.924085382013775,,
+"riders lost share (%), nowait, flip",41.2559872507125,,
+"riders lost share (%), reactive, flip",45.729423933922305,,
+"riders lost share (%), reactive_prop, flip",36.199167745211945,,
+"S9e mean served trip (min), nowait - reactive_prop, original",-0.674592230542661,,
+"S9e mean served trip (min), reactive - reactive_prop, original",2.952847198152373,,
+"riders lost share (%), nowait, original",32.0864793147574,,
+"riders lost share (%), reactive, original",45.69533565569511,,
+"riders lost share (%), reactive_prop, original",36.199167745211945,,

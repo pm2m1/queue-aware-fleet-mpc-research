@@ -955,6 +955,53 @@ refuted fare-flip prediction stated plainly, and the dropped baselines listed as
 under [`statistics/extension/`](statistics/extension/); the synthetic-shock attribution numbers of Section V-A come
 from the research extension above ([`docs/results.md`](docs/results.md)).
 
+## Study 9: Proposition 3 against its own comparator (December 2026)
+
+> Everything above this section is unchanged. It closes one gap that the Phase 1 status listed above: *the reactive
+> comparator is fare-greedy in every study, so Proposition 3 is never tested against its own comparator.* Study 9 tests it.
+> Pre-registration: [`decisions/study9_plan.md`](decisions/study9_plan.md), hashed and pushed to GitHub
+> before any run.
+
+Proposition 3 compares profit-optimal look-ahead with *proportional* service. Every earlier reactive rule served the
+highest fares first. Study 9 adds `reactive_prop`: reactive rebalancing, but each origin serves its waiting riders in
+proportion to their destinations, blind to fares. Same 23 recorded surge evenings on the geographic Brooklyn, fresh seeds
+3540–3544, both fare tables, three arms: 690 episodes.
+
+| No-wait look-ahead vs | Fares | Riders lost | Profit | Registered as |
+|---|---|---|---|---|
+| proportional service | flipped (margin rises with trip time) | **+14.0%** [13.3, 14.7] | +20.9% [19.3, 22.8] | P9a: **supported** |
+| proportional service | recorded 2024 | −11.4% [−13.2, −9.6] | +15.3% [14.2, 16.6] | P9b: consistent |
+| fare-greedy reactive rule | flipped | −9.8% [−11.8, −7.8] | +10.4% [9.8, 11.0] | reproduces Study 8a (−9.7%) |
+| fare-greedy reactive rule | recorded 2024 | −29.8% [−32.7, −26.9] | +20.1% [19.2, 20.9] | reproduces the surge result |
+
+Ratio of totals minus 1; 95% intervals from 10,000 evening-bootstrap resamples. All gates passed: 0 solver failures,
+rider conservation within 3e-12, and `reactive_prop`'s riders lost identical under both fare tables (gate G9, difference 0).
+
+**What it shows.** Against its own comparator, Proposition 3's sign flips exactly as predicted: when long trips earn more
+per car-minute, look-ahead loses more riders than proportional service; under the recorded fares it loses fewer. The
+log change between tables is +0.25 [0.23, 0.27] (S9c, predicted > 0), the same as Study 8a. Look-ahead's mean served trip
+went from 0.7 min shorter than proportional service's to 2.0 min longer (S9e, predicted larger under flipped fares).
+
+**Why Study 8a did not see it.** The fare-greedy rule shares the mechanism: it serves the highest fares, which are the
+longer trips, first. Its mean served trip is 2.9 min longer than proportional service's under both tables, and it loses
+26% more riders than proportional service under both (flipped +26.3% [23.5, 29.2], recorded +26.2% [23.5, 29.1]).
+Against that rule look-ahead still wins under both tables.
+
+**Honest scope.** One network, one flipped fare table. The proposition is a single-period fluid statement; Study 9 checks
+its sign, not its size.
+
+| File | What it does |
+|---|---|
+| [`policies/policies_prop.py`](policies/policies_prop.py) | Proportional matching and the `reactive_prop` arm |
+| [`experiments/run_v16.py`](experiments/run_v16.py) | Study 9 runner (run_v15 plus `reactive_prop`) |
+| [`experiments/analyze_study9.py`](experiments/analyze_study9.py) | Checks the hashes and gates, recomputes every Study 9 number from raw runs |
+| `statistics/extension/study9_*.csv` | Gates, comparator table, trip times and loss shares |
+
+Reproduce: `OUT=... bash experiments/phase1/run_study9.sh`, then
+`python experiments/analyze_study9.py $OUT statistics/extension`. The ITSC draft
+([`paper/itsc/main.pdf`](paper/itsc/main.pdf), still 6 pages) now reports Study 9 in the abstract, contribution 1,
+Section V-C, the limitations and the conclusion.
+
 ## Live demo
 
 <table>
