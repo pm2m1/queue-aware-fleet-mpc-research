@@ -1,4 +1,4 @@
-# Two propositions for the paper, with numerical checks
+# Propositions for the paper, with numerical checks
 
 Both results are textbook-level facts, applied here to this planner. Neither is new mathematics.
 - **Proposition 1** is the memoryless property of exponential reneging, as in Erlang-A / M/M/n+M models (Garnett, Mandelbaum
@@ -109,6 +109,57 @@ decision steps; 166 random perturbations of vehicle or demand rows at four sizes
 Stale prices mis-value **demand** changes heavily: a median of 4.7% of the plan's value at shift size 2 and 20% at size 8.
 They mis-value **vehicle** changes hardly at all: ≤0.04% median up to size 8, 1.0% at size 32. Many large vehicle shifts made
 the LP infeasible (negative cars), so that row has fewer LPs. Data: `.cache/prop2_instances.csv`, `.cache/prop2_small.csv`.
+
+## Proposition 4 (what a fleet's own logs can tell it about rider patience)
+
+**Setting.** As in Proposition 1, with discrete ages a = 0, 1, …, A and a hazard h(a) = P(a rider unserved at age a leaves
+before the next epoch | she has waited a steps). A serving rule π (any non-anticipating rule) leaves r_a(π) riders unserved
+at age a per period, in expectation; the platform logs, per age, riders at risk r_a and riders who left d_a, or only the
+aggregates Q_t, A_t, S_t. A_π = {a : r_a(π) > 0} is the set of ages the rule ever leaves riders unserved at.
+
+**Claim.**
+- (a) *What the logs reveal.* E[d_a] = h(a) r_a(π). So h(a) is identified for every a ∈ A_π, and for a ∉ A_π the logs have
+  the same law whatever h(a) is: not identified.
+- (b) *Exponential patience is identified under every rule, from aggregates alone.* If h ≡ p, then p = 1 − E[Q_{t+1}] / U_t
+  with U_t = Q_t + A_t − S_t (Proposition 1), whatever the rule, as soon as some U_t > 0. The censored geometric MLE
+  p̂ = Σd/Σr is consistent and does not depend on π, so repeated refitting has the truth as its only fixed point.
+- (c) *A misspecified geometric fit is performative.* For any h with deterministic per-age hazards, the geometric MLE
+  converges to p̂(π) = Σ_a h(a) r_a(π) / Σ_a r_a(π): the hazard averaged with the rule's own unserved mass by age as
+  weights. It moves with π whenever h is not constant on A_π, and refitting converges, if at all, to a solution of
+  p = p̂(π_p), not to a decision-optimal p.
+- (d) *Deadlines need exploration, and exploration costs riders.* For a deadline D (h(a) = 0 for a < D − 1, h(D − 1) = 1), a
+  rule with A_π ⊆ {0, …, D − 2} sees no rider leave, and its logs are the same for deadlines D, D + 1, … and for infinite
+  patience. Telling them apart requires leaving riders unserved to age D − 1, and every one of them is lost. More
+  generally, to tell h(a) = h from h(a) = h + 2ε with error at most δ, any learner must leave
+  m ≥ log(1 / (4δ)) / KL(Bern(h) ‖ Bern(h + 2ε)) riders at risk at age a, of whom it expects to lose h·m. Since
+  KL ≤ 4ε² / ((h + 2ε)(1 − h − 2ε)), that is at least h (h + 2ε)(1 − h − 2ε) log(1 / (4δ)) / (4ε²) riders lost.
+
+**Proof.** (a) Given the history, each of the r_a riders leaves independently with probability h(a), so d_a | r_a is
+Binomial(r_a, h(a)); if r_a = 0 there is no observation involving h(a). (b) is Proposition 1, and p̂ = Σd/Σr is the MLE of a
+common Bernoulli parameter whose observations are all valid whatever the rule chose, since the rule cannot see patience.
+(c) The geometric log-likelihood Σ_a [d_a log p + (r_a − d_a) log(1 − p)] is maximised at Σd/Σr, and by the law of large
+numbers Σ_a d_a / Σ_a r_a → Σ_a h(a) r_a / Σ_a r_a. (d) The first part is (a) with h(a) = 0 on A_π for both D and D + 1.
+For the bound, the m at-risk observations at age a are Bernoulli; by Le Cam's two-point method the minimax error of any
+test between h and h + 2ε is at least ¼ exp(−m KL), which is ≤ δ only if m ≥ log(1/(4δ)) / KL; the χ² bound on KL gives the
+closed form. Each observation is a rider left unserved, lost with probability h. ∎
+
+**Numerical check (individual-rider Monte Carlo, `experiments/prop4_checks.py`).** Poisson(40) arrivals and Poisson(30)
+service per step, 400 runs × 60 steps (first 10 dropped).
+
+| Patience | Rule | Geometric MLE | (c) prediction Σh(a)r_a/Σr_a | z |
+|---|---|---|---|---|
+| geometric 0.3 | FIFO / LIFO / random | 0.3002 / 0.3003 / 0.2997 | 0.3000 | +0.4 / +0.5 / −0.5 |
+| deadline 3 | FIFO / LIFO / random | 0.1110 / 0.3279 / 0.1970 | 0.1110 / 0.3279 / 0.1970 | exact |
+| two-stage 0.05 → 0.6 at age 2 | FIFO / LIFO / random | 0.1128 / 0.2854 / 0.1824 | 0.1125 / 0.2853 / 0.1827 | +1.0 / +0.2 / −0.7 |
+| mixture of 0.05 and 0.6 | FIFO / LIFO / random | 0.3208 / 0.1091 / 0.2530 | (depends on who is served) | |
+
+(b) holds: the geometric world is recovered under every rule. (c) holds: in misspecified worlds the fitted p ranges from
+0.11 to 0.33 with the serving rule alone. For (d), with service capacity 60 every rider is served at age 0, no rider is
+seen to leave and the logs of deadlines 3 and 4 are identical; with capacity 30 they differ. Telling h = 0.3 from 0.4
+with error ≤ 0.05 took m ≈ 200–400 at-risk riders in the Monte Carlo (60–120 riders lost), and Le Cam's bound lay below
+the Monte Carlo error at every m. Data: `prop4_bc.csv`, `prop4_d.csv`, `prop4_lecam.csv`.
+
+---
 
 ## Limits
 - Proposition 1 is about the conditional *mean*. The planner ignores the binomial variance and the integrality of riders.

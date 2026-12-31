@@ -1,0 +1,3 @@
+check,capacity,logs_identical_D3_D4,abandoned_D3,abandoned_D4,oldest_age_at_risk_D3
+d,60,True,0.0,0.0,0
+d,30,False,199344.0,191630.0,2
