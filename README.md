@@ -1002,6 +1002,48 @@ Reproduce: `OUT=... bash experiments/phase1/run_study9.sh`, then
 ([`paper/itsc/main.pdf`](paper/itsc/main.pdf), still 6 pages) now reports Study 9 in the abstract, contribution 1,
 Section V-C, the limitations and the conclusion.
 
+## Study 11: our planner inside FleetPy, a vehicle-level NYC simulator (December 2026)
+
+> Everything above this section is unchanged. Study 11 tests the planner in a simulator we did not write:
+> [FleetPy](https://github.com/TUM-VT/FleetPy) (TU Munich), commit `8e9ab33`, unchanged, on its Manhattan network and
+> November 2018 TLC demand. Pre-registration: [`decisions/study11_plan.md`](decisions/study11_plan.md), hashed and
+> pushed to GitHub before any test run.
+
+**Set-up.** 300 cars, one rider per car, every car and rider simulated individually; FleetPy's batch matching every
+60 s; our LP replaces only the repositioning (every 180 s). One change to FleetPy's behaviour, applied to every arm:
+riders who are not matched at once wait with exponential patience (mean 5 minutes) instead of being rejected. An
+unannounced surge quadruples demand from three Midtown zones (Penn Station/MSG, Times Square, Garment District) from
+18:30 to 19:15. 16 test evenings (13-16 November 2018 x four 10% rider samples), 17:00-21:00, plus 4 evenings without the
+surge: 88 runs, all finished, 5,600 LP calls, 0 solver failures. The cloud machine restarted once mid-study; the two
+runs it cut off were started again from the beginning, unchanged.
+
+| Surge evenings (16) | Riders lost | Profit |
+|---|---|---|
+| Ours vs no-wait look-ahead | **-1.1%** [-1.8, -0.4], P11a supported | +0.3% [0.05, 0.5] |
+| Ours vs FleetPy's reactive rule (Alonso-Mora et al. 2016) | -7.1% [-11.8, -4.4] | +1.7% [1.3, 2.2] |
+| Ours, wait cost 0, vs no-wait | -0.6% [-1.4, 0.2] | +0.05% |
+| No-wait look-ahead vs no repositioning | -39.0% [-42.9, -36.4] | +24.0% |
+| Ours vs no-wait, surge window only (18:30-19:45) | +0.5% [-0.6, 1.6] | |
+| Ours vs no-wait, 4 evenings without the surge | -2.3% [-3.5, -1.0] | +0.3% [-0.2, 0.8] |
+
+Ratio of totals minus 1; 95% intervals from 10,000 evening-bootstrap resamples.
+
+**What it shows, plainly.** The registered prediction holds: our planner loses fewer riders than no-wait look-ahead
+in a vehicle-level simulator, at no profit cost. But the gain is small, **1.1%**, against about 5% on the development
+evening; choosing the wait cost on one evening overstated it. Inside the surge window itself there is no measurable gain;
+the gain comes from the rest of the evening. The large effect at vehicle level is look-ahead repositioning itself: 39%
+fewer riders lost than no repositioning and 6-7% fewer than FleetPy's own reactive rule.
+
+| File | What it does |
+|---|---|
+| [`fleetpy_ext/`](fleetpy_ext/) | FleetPy modules (our LP as repositioning, patient riders, scipy version of FleetPy's reactive rule), surge maker, runner, set-up script |
+| [`experiments/analyze_study11.py`](experiments/analyze_study11.py) | Checks the hashes and gates, recomputes every Study 11 number from FleetPy's raw output |
+| `statistics/extension/study11_*.csv` | Gates, comparisons, per-run table, arm means |
+
+Reproduce: `FLEETPY=~/FleetPy bash fleetpy_ext/setup_fleetpy.sh`, then `FLEETPY=~/FleetPy bash fleetpy_ext/run_study11.sh`,
+then `python experiments/analyze_study11.py fleetpy_ext/studies/queue_nyc/results statistics/extension`. Raw outputs:
+release `v3.2-fleetpy`.
+
 ## Live demo
 
 <table>
