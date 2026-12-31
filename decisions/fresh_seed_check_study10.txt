@@ -1,0 +1,2 @@
+Seeds 3700-3719 (Study 10): no stored result uses them. Scan of every *_meta.csv in the raw results and the cloud workspace
+(2026-12-31, 446 distinct seeds): none in 3700-3799. Development seeds 20-21 were used for the tau calibration only.
