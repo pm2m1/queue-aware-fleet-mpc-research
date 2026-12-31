@@ -1,0 +1,3 @@
+Seeds 4101-4105 (training) and 4201-4203 (evaluation), Study 12: no stored result uses them. Scan of every *_meta.csv in the
+raw results and the cloud workspace (2027-01-01, 454 distinct seeds): none in 4000-4399; no command file or plan in the
+repository names them. Development used training seeds 1-3 and evaluation seeds 11-13.
