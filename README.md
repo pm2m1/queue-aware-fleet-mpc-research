@@ -745,6 +745,216 @@ draft that has been through one independent critical read. Still to do before 1 
 Proposition 3, a κ sweep (profit–riders trade-off), and a learned-agents figure that shows IQL. Same authorship as
 above: Parth Mishra, with thanks to hackathon teammates Nirdesh Bhandari and Bibek Chaudhary.
 
+## Phase 1, completed: fare-flip control, κ sweep, bonus baseline, SUMO rerun (December 2026)
+
+> Everything above this section is unchanged. This section finishes Phase 1. It adds Study 8 (three pre-registered
+> parts on the macro simulator) and Study 6b (a registered rerun of the SUMO study on fresh seeds), and it replaces the
+> "Still to do" list under *ITSC paper status* above: all three items there are now done. The ITSC draft
+> ([`paper/itsc/main.pdf`](paper/itsc/main.pdf)) is 6 pages and includes everything below. The raw runs are attached to
+> release [`v3.1-phase1b`](https://github.com/pm2m1/queue-aware-fleet-mpc-research/releases/tag/v3.1-phase1b).
+
+### What was still open
+
+Phase 1 left three weak points, all raised by an independent critical read of the draft:
+
+- **Proposition 3 was tested only across two different networks**, so fares, geography and demand changed together.
+  The clean test is to change only the fares.
+- **The wait cost κ = $4 was one point.** How much rider gain does each dollar of profit buy, and is any of it free?
+- **The strongest simple rival was missing:** no-wait look-ahead that just values each served rider more.
+
+Plus one engineering gap: **SUMO crashed** in 21 of 60 runs at RL4AMOD's default fleet.
+
+### Phase 1 completion at a glance
+
+| Study | What it tested | Result | Verdict |
+|---|---|---|---|
+| **8a. Fare flip**, geographic Brooklyn, 23 surge evenings × 5 seeds, both fare tables (690 episodes) | Registered prediction: with fares that reward long trips per minute, no-wait look-ahead loses **more** riders than the reactive rule | No-wait vs reactive **−9.7%** [−11.9, −7.7] riders lost, +10.5% profit (original fares −29.8%) | Prediction **refuted** |
+| | Did the fares move look-ahead the predicted way? | Riders lost, no-wait / reactive: 0.70 → 0.90. Log change **+0.25** [0.23, 0.27]. Served trips 3.6 → 0.9 min shorter than reactive's | Direction **supported** |
+| **8b. κ sweep**, 40 evenings × 2 seeds, κ ∈ {0, 1, 2, 4, 8, 16}, both fare tables (1,280 episodes) | Price of the rider gain; smallest κ with fewer riders lost at no profit loss | κ = 0: **−3.8%** [−4.6, −3.1] riders lost at **+0.09%** profit (flipped fares −2.0%, +0.04%). Jump under flipped fares between κ = 2 and κ = 4 | Free gain at κ = 0 on **both** fare tables |
+| **8c. Served-rider bonus** (+$4 per served rider), 840 episodes | Ours vs the bonus baseline | RL4AMOD Brooklyn **−7.9%** [−8.2, −7.7] riders lost, **+0.25%** [0.20, 0.29] profit. Geographic Brooklyn −5.9% riders lost, −1.4% profit | **Ours beats it** on RL4AMOD Brooklyn; **no clear winner** on the geographic Brooklyn |
+| **6b. SUMO rerun**, fresh seeds 3600–3604, 300 runs, 50 cars per region | Ours vs no-wait, deadline / geometric rider world | **−14.3%** [−15.1, −13.7] / **−13.3%** [−13.8, −12.8] riders lost; profit −0.36% / −1.06% | Rider gain **replicates** on fresh seeds |
+| | Gap to the oracle | Ours closes 85% / 89% of the reactive rule's riders-lost gap to the oracle | Reported, not a test |
+| | Crash fix (S6b1: "every run finishes") | 10 of 150 runs at 90 cars per region still crashed, all in the surge | **Failed** |
+
+All simulator checks passed except one: 0 failed episodes in 8a and 8c, and 1 solver failure in 1,280 episodes of 8b
+(that cell dropped, as registered). Riders and vehicles were conserved to 2·10⁻¹² ([`statistics/extension/study8_gates.csv`](statistics/extension/study8_gates.csv)).
+
+### Study 8a: changing only the fares
+
+The fare table of the geographic Brooklyn was replaced by `a·τ^1.2` per region pair, with `a` set so that the
+demand-weighted mean fare over all trips stays at $14.73 (inter-region trips alone go from $17.44 to $18.55; short
+intra-region trips get cheaper) ([`configs/geo/fare_flip_usd.csv`](configs/geo/fare_flip_usd.csv)). Demand,
+travel times, fleet, evenings and seeds are the same. Margin per car-minute now rises with trip time everywhere:
+
+| Scenario | Spearman (τ, margin per minute), off-diagonal OD pairs | Demand-weighted |
+|---|---|---|
+| RL4AMOD Brooklyn | +0.19 | +0.62 |
+| RL4AMOD Shenzhen | +0.14 | +0.13 |
+| Geographic Brooklyn, real 2024 fares | −0.50 | −0.55 |
+| Geographic Brooklyn, flipped fares | +1.00 | +1.00 |
+
+Source: [`statistics/extension/fare_correlation.csv`](statistics/extension/fare_correlation.csv), computed by
+[`experiments/fare_correlation.py`](experiments/fare_correlation.py). The number the paper uses is the unweighted one;
+both have the same sign in every scenario.
+
+**What happened.** Look-ahead still lost fewer riders than the reactive rule (−9.7%), so the registered sign
+prediction was refuted. But the fares pushed it exactly the way Proposition 3 says: relative to the reactive rule its
+riders lost rose by 29% [26, 31], and its advantage in short trips nearly vanished. On this network look-ahead's better
+repositioning presumably outweighs the composition penalty.
+
+**The price under flipped fares.** Our default planner (κ = $4) lost 30.5% fewer riders than no-wait look-ahead but
+earned 14.3% [−16.4, −12.5] less, and 5.3% [−8.0, −3.0] less than the reactive rule
+([`statistics/extension/study8_fareflip.csv`](statistics/extension/study8_fareflip.csv)).
+
+**Why the comparison is softer than planned.** The reactive rule serves waiting riders through RL4AMOD's fare-ordered
+matching, in this and every earlier study, so it is a fare-greedy myopic rule and never the proportional service of
+Proposition 3. Under the flipped fares it also favours long trips. A registered check assumed the reactive rule would be
+unaffected by fares. It moved by up to 157 riders in one evening-seed (0.04% in total), so that premise was wrong.
+This was written down and pushed as
+[`decisions/study8_plan_amendment2.md`](decisions/study8_plan_amendment2.md) before the main test was computed.
+
+### Study 8b: the price of keeping riders
+
+![Profit vs riders lost as the wait cost κ varies, under real and flipped fares.](statistics/extension/fig_kappa.png)
+
+*Profit vs riders lost relative to no-wait look-ahead, geographic Brooklyn, 40 recorded evenings, seeds 3510–3511, as
+our planner's wait cost κ varies: (a) real 2024 fares, (b) flipped fares. The reactive rule uses the same seeds; the
+served-rider bonus point (panel a) comes from Study 8c, seeds 3520–3524. Bars: 95% evening-bootstrap intervals. Panel
+(b) uses the 79 evening-seed cells where every arm finished.*
+
+| κ ($ per rider-step) | Real fares: riders lost | Real fares: profit | Flipped: riders lost | Flipped: profit |
+|---|---|---|---|---|
+| 0 | −3.8% | +0.09% | −2.0% | +0.04% |
+| 1 | −11.8% | −0.63% | −7.3% | −0.69% |
+| 2 | −15.0% | −1.33% | −11.6% | −1.90% |
+| 4 (default) | −17.4% | −2.30% | −31.0% | −10.5% |
+| 8 | −18.7% | −3.29% | −36.4% | −14.8% |
+| 16 | −19.2% | −4.22% | −37.1% | −16.2% |
+
+All relative to no-wait look-ahead ([`statistics/extension/study8_kappa.csv`](statistics/extension/study8_kappa.csv);
+flipped columns from the complete cells,
+[`study8_kappa_flip_complete_cells.csv`](statistics/extension/study8_kappa_flip_complete_cells.csv)).
+
+- **Keeping the backlog in the plan is free.** With κ = 0 the planner only knows that unserved riders may still be
+  there next step. That alone saves 2–4% of riders with no profit loss on both fare tables.
+- **Beyond that, κ is an operator's dial.** Under real fares the trade-off is smooth.
+- **Under flipped fares it jumps** between κ = 2 and κ = 4, consistent with Proposition 3(b): the value of an unserved
+  rider, κ(1−p)/p, passes the shortest-trips-first threshold for 51% of region-pair comparisons at κ = 2 and 98.5% at
+  κ = 4 ([`statistics/extension/prop3b_thresholds_flip.csv`](statistics/extension/prop3b_thresholds_flip.csv), from
+  [`experiments/prop3b_thresholds.py`](experiments/prop3b_thresholds.py), a reporting script written after the results).
+
+### Study 8c: is a served-rider bonus enough?
+
+The simplest rival to modelling waiting riders is to keep no-wait look-ahead and add $4 to every served trip
+([`policies/policies_bonus.py`](policies/policies_bonus.py)).
+
+| Network | Bonus vs no-wait | Ours vs no-wait | **Ours vs bonus** |
+|---|---|---|---|
+| RL4AMOD Brooklyn (10 seeds × 8 regimes) | −8.8% riders lost, +0.07% profit | −16.1%, +0.31% | **−7.9%** [−8.2, −7.7] riders lost, **+0.25%** [0.20, 0.29] profit |
+| Geographic Brooklyn (40 evenings × 5 seeds) | −12.1%, −0.94% | −17.3%, −2.35% | −5.9% [−6.6, −5.4] riders lost, −1.4% [−1.7, −1.2] profit |
+
+On RL4AMOD Brooklyn the backlog beats the bonus on both counts. On the geographic Brooklyn it is a trade, not a win:
+the bonus point (other seeds) sits near our κ curve at κ = 1. The bonus was tested at one value, κ at six ([`statistics/extension/study8_bonus.csv`](statistics/extension/study8_bonus.csv)).
+
+### Study 6b: SUMO rerun with a crash fix, an oracle and a second rider world
+
+- **Fix.** Planning only on the largest strongly connected set of taxi edges, with no stop edge under 50 m
+  (`--reachable-only`, [`experiments/sumo_bridge.py`](experiments/sumo_bridge.py)). Both filters were found by rerunning
+  crashed Study 6 cells; a no-teleport option was tried and rejected because it gridlocked.
+- **Added.** The oracle (our LP on the realised future demand) in place of RL4AMOD's MPC, which needs CPLEX. And a
+  geometric rider world beside the deadline world.
+- **Design.** 5 arms × 3 regimes × fresh seeds 3600–3604 × 2 rider worlds × 2 fleets (50 and 90 cars per region) = 300
+  runs in Docker, SUMO 1.20.0 ([`decisions/sumo_plan_amendment2.md`](decisions/sumo_plan_amendment2.md)).
+
+| Cell | Runs finished | Ours vs no-wait, riders lost | Profit | Ours vs reactive | Oracle gap closed |
+|---|---|---|---|---|---|
+| Deadline world, 50 cars | 75 / 75 | **−14.3%** [−15.1, −13.7] | −0.36% [−0.59, −0.14] | −15.1%, +15.2% profit | 85% |
+| Geometric world, 50 cars | 75 / 75 | **−13.3%** [−13.8, −12.8] | −1.06% [−1.25, −0.76] | −14.3%, +18.2% profit | 89% |
+| Deadline world, 90 cars | 73 / 75 | not interpretable | | | |
+| Geometric world, 90 cars | 67 / 75 | not interpretable | | | |
+
+**The 90-car setting is still broken.** The registered rule (S6b2) writes "rider gain holds" for both 90-car cells
+in the CSV; we do not count it. All 10 crashes are in the surge (ours 6, oracle 3, reactive 1). In each, SUMO
+closed the connection without an error message. The geometric world at 90 cars has **no** surge seed where every arm
+finished, so its numbers come only from stationary and collapse runs where almost nobody is lost. The deadline world
+keeps 3 of 5 surge seeds. Because crashes hit our planner and the oracle most, dropping them is not neutral. The
+registered analysis still writes these cells to
+[`statistics/extension/sumo_lust_amend2.csv`](statistics/extension/sumo_lust_amend2.csv); read them with
+[`sumo_lust_amend2_completeness.csv`](statistics/extension/sumo_lust_amend2_completeness.csv),
+[`sumo_lust_amend2_surge_completeness.csv`](statistics/extension/sumo_lust_amend2_surge_completeness.csv) and
+[`sumo_lust_amend2_crashes.csv`](statistics/extension/sumo_lust_amend2_crashes.csv). The last two, and the pooled loss rates in
+[`sumo_lust_amend2_rates_all_runs.csv`](statistics/extension/sumo_lust_amend2_rates_all_runs.csv), come from
+[`experiments/sumo2_crash_report.py`](experiments/sumo2_crash_report.py), a reporting script written after the
+results; the hashed analysis script was not changed. The failed runs were **not**
+rerun: they are seeded, and rerunning until they pass would break the pre-registration.
+
+### Pre-registrations and amendments
+
+Each file was hashed and pushed before the results it governs were computed.
+
+| File | What it fixes |
+|---|---|
+| [`decisions/study8_plan.md`](decisions/study8_plan.md) | Arms, endpoints, fresh seeds, decision rules for 8a–8c |
+| [`decisions/study8_plan_amendment1.md`](decisions/study8_plan_amendment1.md) | macOS starts worker processes fresh ("spawn"), which lost a setting made under `__main__`; first launch crashed before any result. Fixed at module level |
+| [`decisions/study8_plan_amendment2.md`](decisions/study8_plan_amendment2.md) | The reactive-invariance check rested on a wrong premise (fare-ordered matching); reported, not asserted |
+| [`decisions/sumo_plan_amendment2.md`](decisions/sumo_plan_amendment2.md) | Study 6b: crash fix, oracle arm, geometric world, seeds 3600–3604 |
+
+### New files
+
+| Path | What it is |
+|---|---|
+| [`experiments/run_v15.py`](experiments/run_v15.py) | Study 8 runner: fare-table override, served-rider bonus, recorded multipliers |
+| [`policies/policies_bonus.py`](policies/policies_bonus.py) | Served-rider bonus wrapper for any planner |
+| [`experiments/fare_correlation.py`](experiments/fare_correlation.py) | Fare-structure correlation of Proposition 3, per scenario |
+| [`experiments/analyze_phase1b.py`](experiments/analyze_phase1b.py) | Checks the hashes, recomputes every Study 8 and 6b table from raw runs |
+| [`experiments/prop3b_thresholds.py`](experiments/prop3b_thresholds.py) | Proposition 3(b) thresholds for the flipped fares, per κ (reporting only) |
+| [`experiments/sumo2_crash_report.py`](experiments/sumo2_crash_report.py) | Crash list, surge completeness and pooled loss rates for Study 6b (reporting only) |
+| [`experiments/phase1/run_phase1b.sh`](experiments/phase1/run_phase1b.sh) | Queued lanes: `s8flip`, `s8kappa`, `s8bonus`, `study8`, `sumo2` |
+| `experiments/run_sumo.py`, `experiments/sumo_bridge.py` | Opt-in flags `--reachable-only`, `--rider-world`, `--arm oracle`; default behaviour unchanged |
+| `configs/geo/fare_flip_usd.csv`, `configs/study8/arms.json` | Flipped fare table, Study 8 arms |
+
+### Reproducing
+
+```bash
+# Study 8 (macro simulator, about 17 h on a 14-core laptop)
+REPO=$PWD RL4AMOD_DIR=/path/to/RL4AMOD OUT=$HOME/phase1_out PY=python JOBS=14 \
+  bash experiments/phase1/run_phase1b.sh study8
+# Study 6b: the same script with lane `sumo2`, run inside the linux/amd64 SUMO 1.20.0 Docker image
+# exactly as Study 6 was (decisions/sumo_note_runtime.md); about 4-5 h with JOBS=8
+# Recompute every table from the raw runs
+python experiments/analyze_phase1b.py $HOME/phase1_out statistics/extension
+python experiments/sumo2_crash_report.py $HOME/phase1_out statistics/extension
+```
+
+### Honest status at the end of Phase 1
+
+What holds:
+- **Modelling waiting riders saves riders** on every network, fare table and simulator tried, from 2% (κ = 0, free) to
+  37% (large κ, at a profit cost), and replicates in SUMO on fresh seeds (−13% to −14%).
+- **The backlog alone is free**: κ = 0 loses no profit on either fare table.
+- **It beats a served-rider bonus** on RL4AMOD Brooklyn.
+
+What does not:
+- **Proposition 3's sign prediction failed** when only the fares changed, so the Study 5 surge result would have held
+  under either fare table and no longer discriminates. Fares move look-ahead's rider outcome in the
+  predicted direction, but on our geographic Brooklyn not past the reactive rule. The paper now states it as a claim
+  about direction.
+- **On the geographic Brooklyn, ours vs the bonus is a trade**, and any rider gain beyond κ = 0 costs profit. Under
+  flipped fares the default κ earns less than the reactive rule (−5.3%).
+- **The reactive comparator is fare-greedy in every study**, so Proposition 3 is never tested against its own
+  comparator.
+- **SUMO at 90 cars per region still crashes** in the surge.
+- **DAgger imitation of the oracle and graph meta-RL were dropped.** The oracle already bounds what a learned planner
+  could add.
+
+### ITSC paper status, end of Phase 1
+
+[`paper/itsc/main.pdf`](paper/itsc/main.pdf) is a complete 6-page draft with Study 8 (new Section V-C and Fig. 2, the
+κ figure), the SUMO rerun, a redrawn learned-agents figure (IQL, SAC-GNN, retrained Shenzhen SAC, CQL in grey), the
+refuted fare-flip prediction stated plainly, and the dropped baselines listed as limitations. Every Phase 1 and Study 8 number is in a CSV
+under [`statistics/extension/`](statistics/extension/); the synthetic-shock attribution numbers of Section V-A come
+from the research extension above ([`docs/results.md`](docs/results.md)).
+
 ## Live demo
 
 <table>

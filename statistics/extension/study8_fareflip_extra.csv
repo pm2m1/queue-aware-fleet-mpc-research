@@ -1,0 +1,6 @@
+part,quantity,value,lo,hi
+a,"S8a1 log-ratio change (flip - original), nowait/reactive riders lost",0.2511930444564727,0.2320818181748788,0.2712876591576819
+a,"S8a3 mean served trip (min), nowait - reactive, flip",-0.8727563986705125,,
+a,"S8a3 mean served trip (min), nowait - reactive, original",-3.6262511048738997,,
+a,"gate (premise wrong, amendment 2): max |reactive lost(flip) - lost(original)| per evening-seed",157.27303808784563,,
+a,"reactive riders lost, flip vs original (%), descriptive",0.04414236909258129,,

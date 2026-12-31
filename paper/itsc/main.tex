@@ -25,15 +25,18 @@ riders when demand shifts without warning. On RL4AMOD's calibrated Brooklyn netw
 predictive controller (MPC) that drops unserved riders loses 10.1\% \emph{more} riders than a myopic reactive rule in a
 surge while earning 19.7\% more. We show this is not a general law. A fractional-knapsack argument proves that
 when capacity binds, profit-optimal look-ahead serves fewer riders than proportional service whenever net margin per
-car-minute rises with trip length, so the fare table indicates the direction of the effect. That correlation is $+0.19$ in
-RL4AMOD's Brooklyn but $-0.50$ in a geographic Brooklyn we built from 2.7\,M 2024 ride-hail trips. We registered the
-prediction before running and it held: on 23 recorded surge evenings (2024--2025) look-ahead lost 29.7\%
-\ci{26.9}{32.6} \emph{fewer} riders than the reactive rule. An abandonment-aware MPC that keeps a fluid backlog of
+car-minute rises with trip length, so the fare table indicates the direction in which fares push the effect. That correlation is $+0.19$ in
+RL4AMOD's Brooklyn but $-0.50$ in a geographic Brooklyn we built from 2.7\,M 2024 ride-hail trips. On 23 recorded surge evenings (2024--2025) look-ahead lost 29.7\%
+\ci{26.9}{32.6} \emph{fewer} riders than the reactive rule, as registered. A controlled test that flips only the fares moved the
+effect the predicted way (look-ahead's riders lost relative to the reactive rule rose by 29\%) but did not reverse its
+sign (still 9.7\% fewer), refuting the registered sign prediction: fares shift the effect, they do not decide it. An abandonment-aware MPC that keeps a fluid backlog of
 waiting riders with geometric retention and a wait cost cuts riders lost against plain look-ahead by 16.5\% on fresh
 synthetic seeds at no profit cost, and by 17.2\% \ci{16.4}{18.2} across 40 recorded evenings on the geographic Brooklyn,
-where it costs 2.3\% of profit (the pre-registered non-inferiority margin failed). It also beats an offline IQL agent trained on RL4AMOD's data (30\% fewer riders lost, 5\% more profit) and closes
+where it costs 2.3\% of profit (the pre-registered non-inferiority margin failed); with the wait cost set to zero
+the backlog alone still saves 3.8\% of riders at no profit cost. It also beats an offline IQL agent trained on RL4AMOD's data (30\% fewer riders lost, 5\% more profit) and closes
 74\% of the riders-lost gap between a reactive rule and a perfect-forecast oracle. All confirmatory tests are pre-registered.
-In a mesoscopic SUMO simulation of Luxembourg it loses 18.5\% fewer riders than plain look-ahead at 0.97\% less profit.
+In a mesoscopic SUMO simulation of Luxembourg it loses 18.5\% fewer riders than plain look-ahead at 0.97\% less profit
+(13--14\% fewer on fresh seeds in a registered rerun).
 \end{abstract}
 
 \section{Introduction}
@@ -49,10 +52,12 @@ This paper asks one question: \emph{when does look-ahead help riders, and what r
 \textbf{Contributions.} Every confirmatory test fixes arms, endpoint, decision rule and fresh seeds in a hashed file
 before running.
 \begin{enumerate}
-\item \emph{A testable condition} (Prop.~\ref{prop:look}): when capacity binds, profit-optimal look-ahead serves fewer
-riders than proportional service if margin per car-minute rises with trip time. A sufficient condition, not a characterisation. It explains why look-ahead hurt riders in RL4AMOD's
-synthetic surges, and we registered before the run the prediction that look-ahead would \emph{not} lose more riders on
-recorded NYC surges once real 2024 fares and geography are used; it lost 29.7\% fewer.
+\item \emph{A testable condition and its limits} (Prop.~\ref{prop:look}): when capacity binds, profit-optimal
+look-ahead serves fewer riders than proportional service if margin per car-minute rises with trip time. A registered
+prediction from it held on recorded NYC surges (look-ahead lost 29.7\% fewer riders than the reactive rule), and a
+controlled fare flip moved look-ahead's rider outcome the predicted way, but the sign of the effect did not reverse, so
+the surge result would have held under either fare table:
+the condition gives the direction of the fare effect, not the sign of the comparison.
 \item \emph{Abandonment-aware stochastic MPC}: a fluid backlog with geometric retention, exact in conditional mean for
 exponential patience under any serving rule (Prop.~\ref{prop:geo}), plus a wait cost. It loses 16--17\% fewer riders
 than plain look-ahead on synthetic shocks and on 40 recorded evenings. Whether that is free depends on the city: $+0.30\%$
@@ -125,7 +130,7 @@ On RL4AMOD Brooklyn (pre-registered, fresh seeds 600--649 $\times$ 8 regimes, 80
 \ci{$-16.8$}{$-16.1$} fewer riders than no-wait look-ahead at $+0.30\%$ \ci{0.25}{0.35} profit; in Shenzhen (secondary run, no interval) 8.6\% fewer at $+1.32\%$. Pairing the three controllers on seeds 2100--2119, no-wait look-ahead loses 10.1\% \ci{8.9}{11.3} \emph{more}
 riders than the reactive rule in a surge (14\% more in shock + drift) while earning 19.7\% more, though over all eight
 regimes it loses 3.3\% fewer; of our planner's gain over the reactive rule,
-look-ahead explains 98\% of the profit gain but only 17\% \ci{12}{21} of the rider gain. Prop.~\ref{prop:look}(a) explains
+look-ahead explains 98\% of the profit gain but only 17\% \ci{12}{21} of the rider gain. Prop.~\ref{prop:look}(a) is consistent with
 the surge result: RL4AMOD's fares give $\mathrm{corr}(\tau,m)=+0.19$, so when capacity binds profit-optimal look-ahead
 fills long trips first; without binding capacity its better repositioning dominates. The
 mechanism is visible in the data: on recorded evenings with a demand rise (rank-matched, Sec.~\ref{sec:geo}), no-wait
@@ -170,8 +175,43 @@ Ours vs reactive & all 40 & $-42.7\%$ \ci{$-45.5$}{$-39.9$} & $+18.7\%$ \ci{17.4
 \begin{figure}[t]
 \centering\includegraphics[width=\columnwidth]{fig_geo.png}
 \caption{Geographic Brooklyn, 40 recorded NYC evenings (2024--2025), 5 seeds each: change in riders lost per evening,
-(a) our planner vs no-wait look-ahead, (b) no-wait look-ahead vs the reactive rule. Ratio of totals over seeds.}\label{fig:geo}
+(a) our planner vs no-wait look-ahead, (b) no-wait look-ahead vs the reactive rule. Ratio of totals over seeds;
+negative means the first-named controller lost fewer riders.}\label{fig:geo}
 \end{figure}
+
+\subsection{Controlled fare test and the wait-cost trade-off (Study 8)}\label{sec:flip}
+To test Prop.~\ref{prop:look} without changing the network, we replaced the geographic Brooklyn's fares by $a\tau^{1.2}$
+per region pair, keeping the demand-weighted mean fare over all trips (\$14.73; inter-region trips \$17.44 to \$18.55), demand, travel times and fleet: margin per car-minute
+then rises strictly with trip time ($\mathrm{corr}=+1.00$). On the 23 surge evenings $\times$ 5 fresh seeds under both fare
+tables (690 episodes, pre-registered), the registered prediction that no-wait look-ahead would lose \emph{more} riders
+than the reactive rule was \emph{refuted}: it lost 9.7\% \ci{$-11.9$}{$-7.7$} fewer (29.8\% fewer under the original
+fares on these seeds). The fares did move it the predicted way. With demand and seeds held fixed, its riders lost relative to the
+reactive rule rose from 0.70 to 0.90, a log change of $+0.25$ \ci{0.23}{0.27}, and the mean served trip moved from 3.6 to
+0.9\,min shorter than the reactive rule's. The reactive rule serves riders by RL4AMOD's fare-ordered matching, so it too
+favours long trips under the flipped fares; the comparison is against a fare-greedy myopic rule (an invariance check that
+assumed otherwise was registered, failed and is reported). On this network look-ahead's better repositioning presumably
+outweighs the composition penalty. Under the flipped fares our default planner ($\kappa=\$4$) lost 30.5\% fewer riders
+than no-wait look-ahead but earned 14.3\% \ci{$-16.4$}{$-12.5$} less, and 5.3\% \ci{$-8.0$}{$-3.0$} less than the
+reactive rule.
+
+A wait-cost sweep (Fig.~\ref{fig:kappa}; 40 evenings $\times$ 2 seeds, both fare tables) maps the price of keeping riders.
+With $\kappa=0$ the backlog alone saves 3.8\% \ci{3.1}{4.6} of riders at $+0.09\%$ profit (2.0\% under flipped fares).
+Under the original fares the trade-off is smooth (to $-19.2\%$ riders at $-4.2\%$ profit for $\kappa=16$). Under flipped
+fares it jumps between $\kappa=2$ ($-11.6\%$, $-1.9\%$) and $\kappa=4$ ($-31.0\%$, $-10.5\%$), consistent with
+Prop.~\ref{prop:look}(b): the implied value of an unserved rider, $\kappa(1-p)/p$, passes the shortest-first threshold
+for 51\% of region-pair comparisons at $\kappa=2$ and for 98.5\% at $\kappa=4$. A simpler alternative, no-wait look-ahead that values each served
+rider \$4 more, lost 8.8\% fewer riders than plain look-ahead on RL4AMOD Brooklyn and 12.1\% fewer on the geographic
+Brooklyn. Our planner beat it on RL4AMOD Brooklyn ($-7.9\%$ \ci{$-8.2$}{$-7.7$} riders lost, $+0.25\%$ \ci{0.20}{0.29}
+profit); on the geographic Brooklyn there was no clear winner ($-5.9\%$ riders lost at $-1.4\%$ profit), and the bonus
+point (other seeds) lies near our $\kappa$ curve at $\kappa=1$. The bonus was tested at one value, $\kappa$ at six.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.92\textwidth]{fig_kappa.png}
+\caption{Profit vs riders lost relative to no-wait look-ahead on the geographic Brooklyn (40 recorded evenings, seeds
+3510--3511) as our planner's wait cost $\kappa$ varies: (a) recorded 2024 fares, (b) fares flipped so that margin per
+car-minute rises with trip time. Reactive rule: same seeds; served-rider bonus (panel a): seeds 3520--3524. Bars: 95\%
+evening-bootstrap intervals. Panel (b) omits one evening-seed cell with a solver failure, as registered.}\label{fig:kappa}
+\end{figure*}
 
 \subsection{Rider-centric metrics}
 Table~\ref{tab:rider} reports the tail and spatial view. On the geographic Brooklyn our planner cuts the 95th-percentile
@@ -220,7 +260,9 @@ weight and is reported only for completeness.
 
 \begin{figure}[t]
 \centering\includegraphics[width=\columnwidth]{fig_learned.png}
-\caption{Our planner against RL4AMOD's learned agents in each agent's native setting: (a) riders lost, (b) profit. Bars:
+\caption{Our planner against learned agents in each agent's native setting: (a) riders lost, (b) profit; negative (a)
+and positive (b) favour our planner. Brooklyn rows: Study 7 (fresh seeds 3400--3409 $\times$ 8 regimes); Shenzhen:
+retrained SAC-GNN, 5 seeds $\times$ 8 regimes. CQL (grey) lost to equal distribution in RL4AMOD's own test loop. Bars:
 95\% seed-clustered bootstrap intervals.}\label{fig:learned}
 \end{figure}
 
@@ -235,9 +277,15 @@ than no-wait look-ahead (17.4\% vs 21.4\% of requests), replicating the rider ga
 fewer than equal distribution and the reactive rule while earning 12.0\% and 14.6\% more. As on the geographic Brooklyn,
 keeping waiting riders cost profit against look-ahead ($-0.97\%$ \ci{$-1.29$}{$-0.68$}), except in the surge, where it
 lost 9.6\% fewer riders and earned 0.4\% more. Every planner step solved within the time limit (2.1--4.8\,s per step).
-At RL4AMOD's default 90 vehicles per region almost no rider is lost under any controller; SUMO~1.20 also crashed
-(segfault after unroutable-taxi warnings on one road edge of the published scenario) in 21 of those 60 runs, unevenly by arm (ours 5, all in the surge; no-wait 1; equal distribution 5;
-reactive 10), so we report that setting only in the supplement.
+At RL4AMOD's default 90 vehicles per region SUMO~1.20 crashed in 21 of 60 runs. A registered rerun on fresh seeds
+3600--3604 (300 runs) planned only on the largest strongly connected set of taxi edges with stop edges under 50\,m dropped wherever another remained,
+and added the oracle and a geometric rider world. At 50 vehicles per region every run finished and the rider gain
+replicated: 14.3\% \ci{$-15.1$}{$-13.7$} fewer riders lost than no-wait look-ahead at $-0.36\%$ profit (deadline
+world), 13.3\% \ci{$-13.8$}{$-12.8$} fewer at $-1.1\%$ (geometric world), closing 85\% and 89\% of the reactive
+rule's gap to the oracle. At 90 vehicles the fix fell short: 10 of 150 runs still crashed, all in the surge, 9 of them
+our planner or the oracle, leaving the geometric world there with no complete surge seed; we report that setting only
+in the repository (the registered rule returns ``holds'' in both 90-vehicle cells; we do not count it, because
+the crashes are concentrated in our planner and the oracle).
 
 \subsection{When the waiting model matters}
 A cohort-deadline planner that tracks rider ages wins only when riders have hard deadlines \emph{and} the fleet has slack
@@ -249,14 +297,20 @@ world in both cities. Which waiting model is used matters far less than modellin
 Most results come from macroscopic zone-flow models; the SUMO replication covers one city, three regimes and five seeds,
 so its intervals are indicative. The geographic Brooklyn uses region-pair medians of fares
 and travel times and a fluid rider queue. Prop.~\ref{prop:look} is a single-period, fluid statement; the planner is
-multi-period and stochastic, so the proposition predicts the sign, not the size, of the effect. The profit cost on the
+multi-period and stochastic, so at most it predicts which way a change in fares pushes the effect, not its sign or size. The profit cost on the
 geographic Brooklyn means the planner's wait cost ($\kappa=\$4$) is a policy choice an operator would tune. The learned
-baselines use RL4AMOD's defaults and never observe the backlog.
+baselines use RL4AMOD's defaults and never observe the backlog; DAgger imitation of the oracle and graph meta-RL were
+planned and dropped, since the oracle already bounds what a learned planner could add. In every study the reactive rule serves riders by
+RL4AMOD's fare-ordered matching, so it is a fare-greedy myopic comparator, not the proportional service of
+Prop.~\ref{prop:look}; the proposition's comparator is never tested exactly (a registered check that assumed otherwise
+failed and is reported in the repository).
 
 \section{Conclusion}
-Whether look-ahead helps riders under shocks depends on the fare structure: when margin per car-minute rises with trip
-length, look-ahead pays for profit with riders once capacity binds. Where it hurts, pricing waiting riders recovers them at $+0.3\%$ profit in RL4AMOD's Brooklyn; where it helps, pricing waiting riders
-still saves a further 17\% of riders, at about 2\% of profit. Code, hashed pre-registrations and raw results:
+Fares shape what look-ahead does for riders: making long trips more profitable per minute pushed it toward losing
+riders, by 29\% relative to a myopic rule, though on our network not past that rule. Modelling the waiting riders is the
+robust part: it saved riders on every network, fare table and simulator we tried; on the geographic Brooklyn it did so for free
+with no wait cost and at an operator-chosen price beyond that. It beat a served-rider bonus on RL4AMOD's Brooklyn,
+with no clear winner on the geographic Brooklyn. Code, hashed pre-registrations and raw results:
 \url{https://github.com/pm2m1/queue-aware-fleet-mpc-research}.
 
 \section*{Acknowledgements}

@@ -1,0 +1,11 @@
+world,fleet,regime,arm,seed,error
+deadline,90,surge,final_qA,3600,traci FatalTraCIError: Connection closed by SUMO
+deadline,90,surge,final_qA,3603,traci FatalTraCIError: Connection closed by SUMO
+geometric,90,surge,final_qA,3600,traci FatalTraCIError: Connection closed by SUMO
+geometric,90,surge,final_qA,3602,traci FatalTraCIError: Connection closed by SUMO
+geometric,90,surge,final_qA,3603,traci FatalTraCIError: Connection closed by SUMO
+geometric,90,surge,final_qA,3604,traci FatalTraCIError: Connection closed by SUMO
+geometric,90,surge,oracle,3600,traci FatalTraCIError: Connection closed by SUMO
+geometric,90,surge,oracle,3601,traci FatalTraCIError: Connection closed by SUMO
+geometric,90,surge,oracle,3602,traci FatalTraCIError: Connection closed by SUMO
+geometric,90,surge,reactive,3603,traci FatalTraCIError: Connection closed by SUMO

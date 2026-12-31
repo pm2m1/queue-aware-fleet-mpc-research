@@ -1,0 +1,5 @@
+world,fleet,runs,runs_expected,cells_complete,missing_by_arm,solver_failures
+deadline,50,75,75,15,"{'ed': 0, 'final_qA': 0, 'nowait': 0, 'oracle': 0, 'reactive': 0}",0
+deadline,90,73,75,13,"{'ed': 0, 'final_qA': 2, 'nowait': 0, 'oracle': 0, 'reactive': 0}",0
+geometric,50,75,75,15,"{'ed': 0, 'final_qA': 0, 'nowait': 0, 'oracle': 0, 'reactive': 0}",0
+geometric,90,67,75,10,"{'ed': 0, 'final_qA': 4, 'nowait': 0, 'oracle': 3, 'reactive': 1}",0
