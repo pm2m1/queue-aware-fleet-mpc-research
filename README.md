@@ -1002,6 +1002,36 @@ Reproduce: `OUT=... bash experiments/phase1/run_study9.sh`, then
 ([`paper/itsc/main.pdf`](paper/itsc/main.pdf), still 6 pages) now reports Study 9 in the abstract, contribution 1,
 Section V-C, the limitations and the conclusion.
 
+## Study 10: a certified communication trigger for the decentralised planner (January 2027)
+
+> Everything above this section is unchanged. Pre-registration: [`decisions/study10_plan.md`](decisions/study10_plan.md),
+> hashed and pushed before any run on its fresh seeds (3700-3719).
+
+Zone agents serve their own queues and follow the last fleet plan; a coordinator re-plans only when a trigger fires.
+Proposition 2 bounds what a stale plan can lose. The certified trigger (`ma_bound`, `policies/policies_bound.py`) calls the
+coordinator when that bound, built from the demand that arrived against the demand forecast, passes 0.35 x the plan's
+value. It is compared at the same call budget with the stored alarm trigger (`ma_event`: re-plan on any detector alarm)
+and a timer (`ma_timer`). RL4AMOD Brooklyn, 8 regimes x 20 seeds x 4 arms = 640 episodes; 0 solver failures,
+conservation within 1e-12; call rates 0.609 (alarm), 0.612 (timer), 0.625 (certified).
+
+| Riders lost, all regimes | Change | Rule |
+|---|---|---|
+| Certified vs alarm trigger | **+3.0%** [2.4, 3.6] | B10a: certified trigger loses (stated in advance) |
+| Certified vs timer | **-2.4%** [-2.7, -2.0] | B10b: certified trigger wins |
+| Alarm trigger vs timer | -5.2% [-5.6, -4.7] | |
+| Certified / alarm vs always re-planning centrally | +4.9% / +1.8% | |
+
+| Riders lost, by regime type | Certified vs alarm | Alarm vs timer |
+|---|---|---|
+| Demand shifts (surge, collapse, drift, shock + drift, correlated, wrong forecast) | +5.7% [5.1, 6.3] | -7.6% |
+| Quiet (stationary, false spike) | **-16.3%** [-17.1, -15.5] | +17.2% |
+
+**What it shows.** A trigger derived from the theory beats a timer at the same budget, but the detector-alarm trigger
+is better overall, because on real demand shifts an alarm fires sooner than accumulated forecast error builds up. The
+alarm trigger has a blind spot, and Study 10 reproduces it: in quiet regimes it loses 17% more riders than a timer,
+while the certified trigger is the best of the three there (16% fewer riders lost than the alarm). Profit differences are
+under 1.2% throughout. Tables: `statistics/extension/study10_*.csv`; analysis `experiments/analyze_study10.py`.
+
 ## Study 11: our planner inside FleetPy, a vehicle-level NYC simulator (December 2026)
 
 > Everything above this section is unchanged. Study 11 tests the planner in a simulator we did not write:

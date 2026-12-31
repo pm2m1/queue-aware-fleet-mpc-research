@@ -1,0 +1,2 @@
+episodes,solver_failures,max_conserv_err,call_rate_ma_event,call_rate_ma_timer,call_rate_ma_bound
+640,0,9.094947017729282e-13,0.6088010204081631,0.6122448979591838,0.6252551020408162
