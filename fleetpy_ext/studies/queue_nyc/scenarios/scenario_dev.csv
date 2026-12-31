@@ -1,0 +1,4 @@
+scenario_name,rq_file,op_fleet_composition,op_repo_method,op_qlp_mode,op_qlp_p,op_qlp_kappa
+dev_reactive_300,2018-11-12_sample_10_1.csv,default_vehtype_hailing:300,AlonsoMoraScipy,,,
+dev_nowait_300,2018-11-12_sample_10_1.csv,default_vehtype_hailing:300,QueueLP,nowait,,
+dev_queue_300,2018-11-12_sample_10_1.csv,default_vehtype_hailing:300,QueueLP,queue,0.451,0

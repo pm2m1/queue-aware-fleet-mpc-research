@@ -1,0 +1,3 @@
+results/
+scenarios/gen/
+*.stdout

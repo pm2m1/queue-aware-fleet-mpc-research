@@ -1,0 +1,7 @@
+scenario_name,rq_file,op_fleet_composition,random_seed,op_repo_method,op_qlp_mode,op_qlp_p,op_qlp_kappa
+d_none_300,surge_2018-11-12_sample_10_1.csv,default_vehtype_hailing:300,1,,,,
+d_reactive_300,surge_2018-11-12_sample_10_1.csv,default_vehtype_hailing:300,1,AlonsoMoraScipy,,,
+d_nowait_300,surge_2018-11-12_sample_10_1.csv,default_vehtype_hailing:300,1,QueueLP,nowait,,
+d_queue_k0_300,surge_2018-11-12_sample_10_1.csv,default_vehtype_hailing:300,1,QueueLP,queue,0.451,0
+d_queue_k100_300,surge_2018-11-12_sample_10_1.csv,default_vehtype_hailing:300,1,QueueLP,queue,0.451,100
+d_queue_k300_300,surge_2018-11-12_sample_10_1.csv,default_vehtype_hailing:300,1,QueueLP,queue,0.451,300
