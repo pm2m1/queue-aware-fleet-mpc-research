@@ -1074,6 +1074,75 @@ Reproduce: `FLEETPY=~/FleetPy bash fleetpy_ext/setup_fleetpy.sh`, then `FLEETPY=
 then `python experiments/analyze_study11.py fleetpy_ext/studies/queue_nyc/results statistics/extension`. Raw outputs:
 release `v3.2-fleetpy`.
 
+## Study 12: is refitting the patience model enough? (January 2027)
+
+> Everything above this section is unchanged. Development verdict: [`decisions/phase2_go_nogo.md`](decisions/phase2_go_nogo.md)
+> (no-go for a decision-focused-learning win). Confirmatory pre-registration:
+> [`decisions/study12_plan.md`](decisions/study12_plan.md), hashed and pushed before any run on its fresh seeds.
+
+The planner needs rider patience, but it only sees patience through its own decisions: riders it serves quickly never
+reveal how long they would have waited. Eight ways to learn patience were run against seven rider worlds (geometric with
+p = 0.1, 0.3, 0.6; a hard deadline; two-stage; a mixture; zone-varying), in calm and surge regimes, each with 16
+deployments, 5 fresh training seeds (4101-4105) and 3 fresh evaluation seeds (4201-4203): 560 fleet runs, 560 call-centre
+runs, and a grid of fixed planning patience values as the benchmark. All runs finished; 6 LP solver failures among the
+fleet learners' deployments and 12 in the grid (out of tens of thousands of LP calls), none in the call centre.
+
+| Fleet, J (profit - $4 x waiting rider-steps) | Change | Rule |
+|---|---|---|
+| Refit vs best fixed planning patience, misspecified worlds pooled | **-0.59%** [-0.64, -0.54] | P12a supported (within 1%) |
+| Refit vs fixed guess p = 0.3, surge, all worlds | **+1.73%** [+1.67, +1.78] | P12b supported |
+| Refit vs fixed guess, calm regimes | +0.00% [-0.03, +0.03] | |
+| DFL-PO / DFL-LP vs refit (misspecified) | -0.75% / -0.12% | decision-focused learners trail refit (secondary, S12c) |
+| Bandit vs refit | -1.58% | **uninformative: the bandit never explored (bug, see below)** |
+| Fitting the true patience (oracle fit) vs refit (misspecified) | -0.68% [-0.73, -0.62] | refit beats knowing the truth |
+| Call centre: refit vs fixed (surge) | +0.04% | null, as in development |
+
+**What it shows.** Refitting the patience model to the planner's own logs (the performatively stable point) gets within
+0.6% of the best fixed planning patience when the patience model is wrong, and within about 1.1% in the worst single
+cell. That leaves little for decision-focused learning to win, and the decision-focused learners in fact trail refit.
+Learning patience at all is worth 1.7% under surges and nothing in calm demand. One result is counter-intuitive:
+fitting the geometric model to fully observed patience (`oracle_fit`) does 0.7% worse than refitting on the planner's
+own censored logs. When the model is wrong, the best-fitting patience depends on which riders are observed, and the
+planner's own logs weight the riders its decisions actually affect (Proposition 4(c) shows the fit moves with the
+serving rule). Tables: `statistics/extension/study12_*.csv`; analysis `experiments/analyze_study12.py`.
+
+**A bug found in review.** The bandit baseline (`experiments/dfl_learn.py`) started every arm at a prior mean of 0 while
+J is about 100,000, so after its first pull that arm always won the Thompson draw and the bandit never explored. Its
+final planning p is the same in all 14 fleet cells for a given training seed. The file is hashed in the Study 12 plan,
+so the bandit's numbers stay as run, but they say nothing about a working bandit (this also applies to the development
+figure of -1.7% in `decisions/phase2_go_nogo.md`). In four of 14 cells refit was 0.92-1.08% short of the grid best, and
+the pooled shortfall (-0.59%) was larger than in development (-0.08%).
+
+## AMoD-Shock baseline leaderboard (January 2027)
+
+Seven baselines on the benchmark's held-out test seeds (5000-5004), three macro tracks:
+[`benchmark/LEADERBOARD.md`](benchmark/LEADERBOARD.md). Riders lost vs look-ahead without a rider queue (`nowait`):
+
+| Track | Ours | Oracle (knows future demand) | Reactive | Equal distribution |
+|---|---|---|---|---|
+| Brooklyn, synthetic shocks | **-16.1%** [-16.7, -15.4] | -23.5% | +3.6% | +59.6% |
+| Shenzhen, synthetic shocks | **-10.5%** [-11.2, -9.8] | -35.6% | +58.5% | +79.3% |
+| Brooklyn, 40 recorded NYC evenings | **-17.3%** [-17.4, -17.2] | -21.6% | +44.5% | +41.5% |
+
+With the wait cost set to zero (`ours_k0`) the backlog alone loses 0.4% and 3.8% fewer riders than `nowait` on the
+two Brooklyn tracks but **28.0% more** in Shenzhen [24.9, 31.1], a result we have not explained: the wait cost is not
+optional there. Ours earns +0.3% and +1.2% more profit than `nowait` on the synthetic tracks and 2.4% less on the recorded evenings.
+Equal distribution's rebalancing LP is infeasible on some steps (as in `statistics/ed.json`); no other baseline failed.
+
+## Papers and verification (January 2027)
+
+| Draft | Folder | What it covers |
+|---|---|---|
+| ITSC 2027 (6 pages) | [`paper/itsc/`](paper/itsc/) | When look-ahead helps or hurts riders (Prop. 3, Studies 4-9), abandonment-aware MPC |
+| NeurIPS (null plus theory) | [`paper/neurips/`](paper/neurips/) | Learning rider patience under policy-dependent censoring: Prop. 4, Study 12 |
+| IEEE T-ITS (journal) | [`paper/tits/`](paper/tits/) | Everything: Props. 1-4, all studies, both vehicle-level simulators, decentralisation, trigger, benchmark |
+
+The NeurIPS draft uses a look-alike of the official page layout; swap in the official style file and checklist before
+submitting, and remove the author name for anonymous review. Before the drafts, every confirmatory study from 9 to 12
+was recomputed from its raw runs (all tables identical), every pre-registration hash was checked, new citations were
+resolved, and an independent review checked every number in the drafts:
+[`decisions/verification_2027-01.md`](decisions/verification_2027-01.md).
+
 ## Live demo
 
 <table>

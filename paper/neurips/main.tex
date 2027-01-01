@@ -1,0 +1,368 @@
+% NeurIPS-format draft. The official style file (neurips_20XX.sty) is not available offline here; this preamble
+% reproduces its page geometry (5.5in x 9in text, Times 10pt). Before submission, replace the preamble with
+% \usepackage{neurips_20XX} and add the official checklist.
+\documentclass[10pt]{article}
+\usepackage[letterpaper,textwidth=5.5in,textheight=9in,top=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{remark}\newtheorem{remark}{Remark}
+\newcommand{\E}{\mathbb{E}}
+
+\title{Refitting Is Nearly Enough: A Pre-Registered Null for\\Decision-Focused Learning of Rider Patience}
+\author{Parth Mishra}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A ride-hailing planner that lets unserved riders wait must plan with a model of how long they will wait. It learns
+that model only from riders it fails to serve, so its data depend on its own decisions: censoring is policy-dependent.
+This looks like the textbook case for decision-focused learning (DFL), which trains a model for the decisions it drives
+rather than for fit. We test that claim. On the theory side we show what a fleet's logs can identify: exponential
+patience is identified under every serving rule from aggregate counts, a misspecified geometric fit moves with the
+serving rule, and hard deadlines cannot be identified without exploration that loses riders, with a Le Cam lower bound
+on how many. On the empirical side we pre-registered, on fresh seeds, a comparison of eight learners (fixed guess,
+plug-in fits, repeated refitting to the planner's own logs, a full-information fit, two DFL learners and a bandit) in
+seven rider worlds, two demand regimes and two domains (a 14-zone fleet simulator and a multi-class call centre;
+1{,}120 learning runs). Plain refitting reached within 0.59\% [0.54, 0.64] of the best planning patience in
+misspecified worlds and within 1.1\% in every cell, though four of 14 cells fell 0.9--1.1\% short. In pre-registered
+secondary comparisons both DFL learners did worse than refitting. Learning
+patience at all paid 1.73\% [1.67, 1.78] under demand surges and nothing in calm demand. In the call centre planning patience barely
+mattered: under surges refitting changed $J$ by $0.04\%$ against a fixed guess. Over a one-dimensional grid of planning
+patience the decision objective is flat around the refit point, which leaves little for DFL to win against that
+benchmark. We also report a bug found in review: our bandit baseline never explored, so its results are uninformative.
+\end{abstract}
+
+\section{Introduction}
+When a ride-hailing platform cannot serve a request at once, the rider may wait. A planner that knows this keeps a
+backlog of waiting riders in its optimisation and values each rider it can still serve later~\cite{garnett2002}. To do
+so it needs a patience model: the probability $p$ that a waiting rider leaves before the next decision epoch. In earlier
+work on this planner, a backlog-aware linear program (LP) lost fewer riders than look-ahead without a backlog across
+synthetic and recorded demand shocks, with planning patience fixed by hand at $p=0.3$.
+
+Where does $p$ come from in deployment? From the platform's own logs. But a rider reveals her patience only if the
+platform leaves her unserved long enough to leave. Serve her at once and her patience is censored. The data the planner
+learns from are therefore produced by the planner: a textbook setting of \emph{performative} prediction~\cite{perdomo2020},
+and one where the natural recipe, refit the model to the logs and redeploy, converges (if at all) to a
+\emph{performatively stable} point, not to the patience that maximises the platform's objective. Decision-focused
+learning~\cite{wilder2019,elmachtoub2022,mandi2024} promises to close exactly this kind of gap by training the model
+through the decision it drives, for instance with perturbed optimisers~\cite{berthet2020} or LP sensitivities~\cite{amos2017}.
+
+We set out to build that DFL learner and to show it beats refitting. Development runs said it would not. A
+pre-registered study on fresh seeds then confirmed that refitting is near-optimal (its primary test), and its secondary
+comparisons found the DFL learners behind refitting. This paper reports the null, why it holds, and what the logs
+can and cannot tell a fleet about its riders.
+
+\textbf{Contributions.}
+\begin{itemize}
+\item \textbf{Identifiability under policy-dependent censoring} (Proposition~\ref{prop:ident}): what per-age logs reveal
+about a patience hazard; identification of exponential patience from aggregates under every rule; the performative
+drift of a misspecified geometric fit; and a Le Cam bound on the riders any learner must lose to identify a deadline.
+\item \textbf{A pre-registered comparison} of eight patience learners in seven rider worlds, two regimes and two domains,
+hashed and pushed before any run on its seeds, with a development/confirmation split and stated expected outcomes.
+\item \textbf{A null, and what goes with it.} Refitting reaches within 0.6\% (pooled) of the best global planning
+patience, and the decision objective is flat around where it lands (Figure~\ref{fig:grid}); DFL has little room against
+that benchmark and, with a realistic deployment budget, does not use it.
+\end{itemize}
+
+\section{Setting}\label{sec:setting}
+\textbf{Fleet and planner.} We use the macroscopic simulator of the open RL4AMOD benchmark~\cite{tresca2025} on
+Brooklyn: 14 zones, 1{,}498 vehicles, 3-minute decision epochs, 49-step episodes. Unserved requests wait and are
+re-offered first come, first served. At each epoch the planner solves a time-expanded LP over $H=20$ steps and $S=5$
+demand scenarios with served riders $x$, rebalancing flows $r$ and backlog $q$ per origin--destination pair, and the
+backlog recursion
+\begin{equation}\label{eq:backlog}
+q_{s,\tau+1,ij} = (1-p_i)\,\big(q_{s\tau ij} + D_{s\tau ij} - x_{s\tau ij}\big),
+\end{equation}
+maximising expected fares minus trip and rebalancing costs minus $\kappa=\$4$ per rider-step of backlog. The planning
+patience $\theta=(p_1,\dots,p_{14})$ is one abandonment probability per origin zone. Demand forecasts come from a
+per-zone Poisson CUSUM. In the \emph{surge} regime demand triples in two zones from step 15, unannounced; the
+\emph{stationary} regime has no shock.
+
+\textbf{Riders.} In the true world a rider unserved at age $a$ (epochs waited) leaves before the next epoch with hazard
+$h(a)$. We use seven worlds: geometric $h\equiv p$ with $p\in\{0.1,0.3,0.6\}$ (well specified); a deadline of 3 epochs;
+two-stage ($0.05$ below age 2, $0.6$ after); a 50/50 mixture of $0.05$ and $0.6$ riders; and zone-varying geometric
+$p$ rising from $0.1$ to $0.6$ across origins. The last four are misspecified for the planner's geometric model
+(the zone world only for a single global $p$).
+
+\textbf{Objective and data.} The platform's decision loss is $J(\theta) =$ profit $- \kappa\times$ waiting rider-steps,
+realised in the true world. A deployment of $\theta$ for one episode logs, per origin and age, riders at risk
+$r_a$ (left unserved) and riders who left $d_a$. A learner gets $K=16$ deployments.
+
+\section{What the logs identify}\label{sec:theory}
+Let $\mathcal A_\pi = \{a : r_a(\pi) > 0\}$ be the ages at which a serving rule $\pi$ ever leaves riders unserved.
+\begin{proposition}[Identifiability under policy-dependent censoring]\label{prop:ident}
+Let $\pi$ be any non-anticipating serving rule (it may use ages, origins and history, not unrevealed patience).
+\begin{enumerate}
+\item[(a)] $\E[d_a\mid r_a] = h(a)\,r_a$. So $h(a)$ is identified for every $a\in\mathcal A_\pi$; for $a\notin\mathcal A_\pi$
+the logs have the same law whatever $h(a)$ is.
+\item[(b)] If $h\equiv p$ (exponential patience), $p = 1-\E[Q_{t+1}\mid\mathcal F_t]/U_t$ with $U_t=Q_t+A_t-S_t$ the riders
+left unserved, under every rule, from aggregate counts alone. The censored geometric MLE $\hat p=\sum_a d_a/\sum_a r_a$ is
+consistent and does not depend on $\pi$, so repeated refitting has the truth as its only fixed point.
+\item[(c)] For general $h$, the geometric MLE converges to $\hat p(\pi)=\sum_a h(a)\,r_a(\pi)/\sum_a r_a(\pi)$: the
+hazard averaged with the rule's own unserved mass by age as weights. It moves with $\pi$ whenever $h$ is not constant on
+$\mathcal A_\pi$, and refitting converges, if at all, to a solution of $p=\hat p(\pi_p)$.
+\item[(d)] For a deadline $D$, a rule with $\mathcal A_\pi\subseteq\{0,\dots,D-2\}$ sees no rider leave, and its logs are
+the same for every deadline $D'\ge D$ and for infinite patience. To tell $h(a)=h$ from $h+2\varepsilon$ with error at most
+$\delta$, any learner must leave $m\ge \log(1/4\delta)/\mathrm{KL}(\mathrm{Bern}(h)\,\|\,\mathrm{Bern}(h+2\varepsilon))$
+riders at risk at age $a$, and expects to lose $hm \ge h(h+2\varepsilon)(1-h-2\varepsilon)\log(1/4\delta)/(4\varepsilon^2)$
+of them.
+\end{enumerate}
+\end{proposition}
+Part (b) is the memoryless property behind Erlang-A models~\cite{garnett2002}; (a) and (c) are standard censored-data
+facts~\cite{kaplan1958,brown2005} stated for a rule that chooses whom to censor; (d) is Le Cam's two-point
+method~\cite{tsybakov2009}. The combination is what matters here. Proofs are in Appendix~\ref{app:proof}. A rider-level
+Monte Carlo (Appendix~\ref{app:mc}) confirms each part: the geometric world is recovered under first-come, last-come and
+random service alike; in misspecified worlds the fitted $p$ ranges from $0.11$ to $0.33$ with the serving rule alone,
+matching (c) to three decimals in the deadline world.
+
+\begin{remark}[Where DFL's room comes from]\label{rem:room}
+In well-specified worlds (b) makes refitting converge to the true $p$. DFL can then gain only if the true patience is
+not the decision-optimal planning patience. In misspecified worlds it can gain the gap between the performatively
+stable point of (c) and the best planning $p$. Both gaps are bounded by how much $J$ varies over planning patience near
+the refit point, which is an empirical question. Section~\ref{sec:results} measures it.
+\end{remark}
+The same logic limits exploration. By (d), a learner that wants to learn deadline patience must deliberately leave
+riders unserved to the deadline, and every one of them is lost. For a platform whose objective penalises lost riders,
+that is a direct cost, not a side effect.
+
+\section{Learners}\label{sec:learners}
+All learners start from $p=0.3$ in every zone and get $K=16$ deployments on training seeds, then their final $\theta$ is
+evaluated on separate seeds.
+\textbf{Fixed} keeps $p=0.3$. \textbf{ETO-geom} deploys once and fits the per-zone censored geometric MLE.
+\textbf{Refit} repeats deploy-then-fit (the performative-stability iteration). \textbf{ETO-KM} fits a Kaplan--Meier
+hazard by age~\cite{kaplan1958} and maps it to the geometric $p$ with the same restricted mean patience, repeatedly.
+\textbf{Oracle-fit} fits the geometric model to the true world's full, uncensored patience by its mean, with no
+censoring at all; it separates censoring from misspecification.
+\textbf{DFL-PO} ascends realised $J$ with paired simultaneous perturbations of a global logit shift of $\theta$ and of
+the forecast-trust prior, under common random numbers (SPSA~\cite{spall1992}; the smoothed planner of
+\cite{berthet2020}), with the standard gain sequences $a_k\propto(k+1)^{-0.602}$, $c_k\propto(k+1)^{-0.101}$.
+\textbf{DFL-LP} is DFL-PO with the perturbation weighted per zone by the LP's retention sensitivity from its first
+deployment, $\sum_\tau|\lambda_\tau|\,(q+D-x)$ with $\lambda$ the dual of the backlog row~\eqref{eq:backlog}: by the
+envelope theorem the size of the planned value's derivative in each zone's retention. \textbf{Bandit} runs Gaussian
+Thompson sampling over seven global logit shifts.
+
+\section{Pre-registered study}\label{sec:design}
+\textbf{Development.} We first ran all learners on training seeds 1--3 and evaluation seeds 11--13 (336 fleet and 336
+call-centre runs plus a planning-$p$ grid). A go/no-go rule written before those runs asked for a $\ge1\%$ shortfall of
+the refit point in some misspecified world. The largest shortfall was $0.57\%$; the verdict was no-go for a ``DFL beats
+refitting'' paper.
+
+\textbf{Confirmation (Study 12).} We then wrote, hashed and published a pre-registration before any run on fresh seeds:
+training 4101--4105 (5 learning runs per learner and cell), evaluation 4201--4203; 14 fleet cells (7 worlds $\times$ 2
+regimes) $\times$ 8 learners $\times$ 5 seeds $=560$ fleet runs and the same 560 in the call centre; an eight-point grid
+of global planning $p\in\{0.05,0.1,0.2,0.3,0.45,0.6,0.8,1\}$ per fleet cell. The grid best of a cell, its largest mean
+$J$, stands in for the decision-optimal planning patience; taking a maximum biases it upward, which makes the test for
+refitting harder. Comparisons are ratios of summed $J$ minus one, with 95\% percentile intervals from 10{,}000 bootstrap
+resamples of learning runs stratified by cell; grid bests are held fixed.
+\begin{itemize}
+\item \textbf{P12a (refitting is near-optimal):} refit vs grid best, misspecified worlds $\times$ both regimes pooled.
+Supported iff the lower bound exceeds $-1\%$; refuted iff the upper bound is below $-1\%$.
+\item \textbf{P12b (learning patience pays under shocks):} refit vs fixed, surge, all worlds. Supported iff the lower bound
+exceeds $0$.
+\end{itemize}
+Secondary comparisons (every other learner vs refit; stationary regime; call centre) were listed in advance and are
+reported whatever their sign. The expected outcome, from development, was written into the plan: both primaries
+supported, DFL learners behind refit, call centre null.
+
+\textbf{Call centre.} The second domain is a discrete-time multi-class call centre with abandonment: six classes,
+Poisson arrivals with an unannounced $\times3$ surge in one class, a fluid queue by class and age, and the same seven
+patience worlds (``zones'' read as one $p$ per class). A horizon-$H$ staffing LP with the same backlog recursion and a
+per-class planning $p$ plays the role of the fleet planner.
+
+\section{Results}\label{sec:results}
+\textbf{Gates.} All 560 + 560 learning runs and all 14 grid cells finished on the planned seeds. LP solver failures:
+6 in fleet learning runs, 12 in the grid, 0 in the call centre (a failed step falls back to the previous plan).
+
+\begin{table}[t]
+\centering
+\caption{Study 12, fleet. Percent change in $J$, 95\% bootstrap intervals; ``misspecified'' pools the deadline,
+two-stage, mixture and zone worlds over both regimes (40 learning runs, 8 cells). The first two rows are the
+pre-registered primary tests; the rest are pre-registered secondary comparisons. $^\dagger$The bandit did not explore
+(a bug, Section~\ref{sec:results}); its row is uninformative.}
+\label{tab:tests}
+\small
+\begin{tabular}{llrl}
+\toprule
+Comparison & Cells & Change in $J$ & Pre-registered verdict \\
+\midrule
+Refit vs grid best & misspecified & $-0.59\%$ [$-0.64$, $-0.54$] & P12a supported \\
+Refit vs fixed $p=0.3$ & surge, all worlds & $+1.73\%$ [$1.67$, $1.78$] & P12b supported \\
+Refit vs fixed $p=0.3$ & stationary, all worlds & $+0.00\%$ [$-0.03$, $0.03$] & \\
+\midrule
+DFL-PO vs refit & misspecified & $-0.75\%$ [$-0.85$, $-0.64$] & \\
+DFL-LP vs refit & misspecified & $-0.12\%$ [$-0.20$, $-0.04$] & \\
+Bandit vs refit$^\dagger$ & misspecified & $-1.58\%$ [$-2.37$, $-0.77$] & \\
+ETO-KM vs refit & misspecified & $-0.17\%$ [$-0.22$, $-0.11$] & \\
+ETO-geom vs refit & misspecified & $+0.21\%$ [$0.13$, $0.29$] & \\
+Oracle-fit vs refit & misspecified & $-0.68\%$ [$-0.73$, $-0.62$] & \\
+Fixed vs refit & misspecified & $-0.97\%$ [$-1.02$, $-0.91$] & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Refitting is within about 0.6\% of the best planning patience, pooled.} Both primary hypotheses were supported
+(Table~\ref{tab:tests}). Pooled over misspecified worlds refitting reached $J$ within $0.59\%$ of the grid best, and in
+no single cell was it more than $1.08\%$ short (deadline world, stationary demand). In three cells it was at or slightly
+above the grid best (up to $+0.21\%$); in four cells it was $0.92$--$1.08\%$ short (deadline, both regimes; mixture,
+surge; two-stage, stationary), one of them past the 1\% bar that P12a applies to the pooled figure. The pooled shortfall
+was also larger than in development ($-0.59\%$ against $-0.08\%$). So the most a planning-patience learner could have
+gained over refitting, against a global-$p$ benchmark, was about one percent in the worst cells; a per-zone learner could
+in principle gain more, and Study 12 does not bound that.
+
+\textbf{The objective is flat near the refit point.} Figure~\ref{fig:grid} shows $J$ over the grid in every cell.
+Refitting lands on the flat top of each curve, even where its $p$ is far from the best grid value: in the two-stage world
+under stationary demand it settles at $p=0.13$ against a best of $0.30$ and loses $0.9\%$. In the three geometric worlds it
+recovers the true $p$ (0.100, 0.300, 0.600) exactly, as Proposition~\ref{prop:ident}(b) says. Under surges the best
+planning $p$ is \emph{below} the true patience (0.2 against 0.3; 0.3 against 0.6): the planner does better acting as if
+riders were more patient than they are (one reading: during a surge, keeping a waiting rider in the plan is worth more
+than the true patience alone says). That gap between truth
+and decision-optimal patience is the only room DFL has in well-specified worlds, and it is at most $0.71\%$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_grid.png}
+\caption{$J$ against a fixed global planning $p$ (grey; relative to the best grid value of each cell) and the refit
+learner's final $p$ and $J$ (blue; mean over 5 training seeds) in each world and regime. Evaluation seeds 4201--4203.
+The y-axis is cut at $-8\%$: at the ends of the grid the curves fall to as low as $-28.8\%$ (geometric $0.1$, surge).}
+\label{fig:grid}
+\end{figure}
+
+\textbf{The decision-focused learners do worse (secondary).} DFL-PO trailed refitting by $0.75\%$ and DFL-LP by
+$0.12\%$. With 16 deployments and two perturbed deployments per gradient step, the perturbation learners take
+eight noisy steps from $p=0.3$; refitting instead jumps to a consistent estimate after one deployment. The sensitivity
+preconditioner helps (DFL-LP beats DFL-PO by about $0.6$ points) but does not catch up. Repeated refitting is not even
+better than fitting once: ETO-geom, which stops after its first fit, beat refit by $0.21\%$.
+
+\textbf{A broken baseline.} The independent review of this paper found that the bandit never explored: every arm's
+prior mean was $0$ while $J$ is about $10^5$, so after its first pull the pulled arm always won the Thompson draw. Its
+final $p$ is the same in all 14 cells for a given training seed, a random fixed shift chosen by the seed. The file was
+hashed in the pre-registration, so we report the bandit's numbers as run but draw no conclusion from them; a corrected
+bandit would need a new pre-registered study.
+
+\textbf{Full information does not help either.} Fitting the geometric model to the true world's complete, uncensored
+patience did $0.68\%$ worse than refitting on the planner's own censored logs. This is the practical face of
+Proposition~\ref{prop:ident}(c). When the model is wrong there is no single ``true'' $p$; a fit weights riders by how they
+are observed, and the planner's own logs weight the riders its decisions touch. That weighting is, here, closer to what
+the decision needs than an unweighted fit to all riders.
+
+\textbf{Learning patience pays under shocks, not otherwise.} Refitting beat the fixed guess by $1.73\%$ under surges and
+by $0.00\%$ in stationary demand.
+
+\textbf{Call centre: null.} Refitting changed $J$ by $+0.04\%$ against the fixed guess under surges; DFL-PO ($-0.06\%$)
+stayed close to refit; DFL-LP was unstable ($-2.0\%$ [$-4.2$, $-0.2$]). As in development,
+planning patience barely moves the staffing LP's objective in this domain.
+
+\section{Related work}
+\textbf{Decision-focused learning} trains predictive models through downstream optimisation, by differentiating
+optimisation layers~\cite{amos2017}, surrogate losses~\cite{elmachtoub2022}, relaxations~\cite{wilder2019} or
+perturbations~\cite{berthet2020}; see~\cite{mandi2024} for a survey and benchmark. Most evaluations use a fixed dataset;
+here the data themselves depend on the decisions.
+\textbf{Performative prediction}~\cite{perdomo2020} studies exactly that feedback and gives conditions under which
+repeated retraining converges to a stable point of near-minimal loss. Our result is an empirical instance in a
+sequential control problem, with the identifiability structure made explicit.
+\textbf{Learning under censoring} is classical in inventory control with censored demand~\cite{huh2009} and in call-centre
+abandonment~\cite{brown2005}, where the serving rule is usually taken as given.
+\textbf{Fleet control with waiting riders} includes model-predictive control~\cite{iglesias2018,tsao2018}, learned
+dispatch~\cite{tresca2025,jungel2026} and contextual repositioning~\cite{zhang2026}; these fix or ignore the patience model.
+
+\section{Limitations}
+The fleet domain is a macroscopic simulator with one city and synthetic surges; the call centre is a fluid model. The
+planning patience is one number per zone or class; richer models (age-dependent hazards in the LP) might give DFL more
+room, at the cost of a harder LP. The deployment budget, $K=16$, favours learners that converge in few steps; a much
+larger budget could let perturbation learners reach the flat top too, though Figure~\ref{fig:grid} bounds what they
+could then gain. The grid best is a global $p$, so per-zone DFL could in principle exceed it; refitting was at or above it
+in three cells. The bandit baseline was broken (Section~\ref{sec:results}). We tested the claims we pre-registered; other DFL formulations (for example end-to-end forecast training)
+are not covered.
+
+\section{Conclusion}
+A fleet that learns rider patience from its own logs faces policy-dependent censoring, the situation decision-focused
+learning is meant for. Yet refitting the simplest model to those logs reached within 0.6\% (pooled) of the best global
+planning patience, in a pre-registered test on fresh seeds across seven rider worlds, and in secondary comparisons the
+decision-focused learners did worse. Censoring is not harmless (deadlines cannot be identified without losing riders),
+but the decision objective was flat where refitting landed. Before building a decision-focused learner, measure that
+flatness: a one-dimensional sweep shows what a learner of the same parameter can win against it.
+
+\paragraph{Reproducibility.} The pre-registration, hashes, learner code, raw runs and the analysis script that
+recomputes every number in this paper are in the public repository
+(\texttt{decisions/study12\_plan.md}, \texttt{experiments/analyze\_study12.py}, \texttt{statistics/extension/study12\_*.csv}).
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+\section{Proof of Proposition~\ref{prop:ident}}\label{app:proof}
+(a) Given the history, each of the $r_a$ riders at risk at age $a$ leaves independently with probability $h(a)$, because
+patience is independent across riders and unseen by the rule; so $d_a\mid r_a\sim\mathrm{Binomial}(r_a,h(a))$. If
+$r_a=0$ no observation involves $h(a)$.
+
+(b) With $h\equiv p$, every unserved rider survives to the next epoch with probability $1-p$ whatever her age, so
+$Q_{t+1}\mid\mathcal F_t\sim\mathrm{Binomial}(U_t,1-p)$ and the identity follows when $U_t>0$. The censored likelihood is
+$\prod_a p^{d_a}(1-p)^{r_a-d_a}$ for every rule, since the rule's choices depend only on the history; its maximiser
+$\sum d_a/\sum r_a$ is consistent by the law of large numbers and does not depend on $\pi$.
+
+(c) The geometric log-likelihood $\sum_a[d_a\log p+(r_a-d_a)\log(1-p)]$ is maximised at $\sum_a d_a/\sum_a r_a$, which
+converges to $\sum_a h(a)r_a(\pi)/\sum_a r_a(\pi)$ by (a). If $h$ is not constant on $\mathcal A_\pi$, changing the rule's
+unserved mass by age changes this weighted average. Refitting maps $p\mapsto\hat p(\pi_p)$; its fixed points, if any,
+solve $p=\hat p(\pi_p)$.
+
+(d) With $h(a)=0$ for $a<D-1$, a rule that never leaves riders unserved to age $D-1$ has $h=0$ on $\mathcal A_\pi$ under
+both $D$ and $D'\ge D$, so by (a) the logs have the same law. For the bound, the $m$ at-risk observations at age $a$ are
+i.i.d.\ Bernoulli; by Le Cam's two-point method~\cite{tsybakov2009} the minimax error of any test between $h$ and
+$h+2\varepsilon$ is at least $\tfrac14\exp(-m\,\mathrm{KL})$, which is at most $\delta$ only if
+$m\ge\log(1/4\delta)/\mathrm{KL}$. The $\chi^2$ bound $\mathrm{KL}\le4\varepsilon^2/((h+2\varepsilon)(1-h-2\varepsilon))$
+gives the closed form, and each at-risk rider is lost with probability $h$. \qed
+
+\section{Monte Carlo check}\label{app:mc}
+Individual riders, Poisson(40) arrivals and Poisson(30) service per epoch, 400 runs $\times$ 60 epochs (first 10 dropped).
+\begin{center}
+\small
+\begin{tabular}{llll}
+\toprule
+Patience & Rule & Geometric MLE & Prediction of (c) \\
+\midrule
+geometric 0.3 & FIFO / LIFO / random & 0.3002 / 0.3003 / 0.2997 & 0.3000 \\
+deadline 3 & FIFO / LIFO / random & 0.1110 / 0.3279 / 0.1970 & 0.1110 / 0.3279 / 0.1970 \\
+two-stage & FIFO / LIFO / random & 0.1128 / 0.2854 / 0.1824 & 0.1125 / 0.2853 / 0.1827 \\
+\bottomrule
+\end{tabular}
+\end{center}
+With service capacity 60 every rider is served at age 0, no departure is observed and the logs of deadlines 3 and 4 are
+identical, as (d) says; with capacity 30 they differ. Telling $h=0.3$ from $0.4$ with error at most $0.05$ took about
+200--400 at-risk riders (60--120 lost), and Le Cam's bound lay below the Monte Carlo error at every $m$.
+
+\section{Per-cell results}\label{app:cells}
+Refit's final mean planning $p$, the best grid $p$, and refit's $J$ relative to the grid best (fleet, Study 12).
+\begin{center}
+\small
+\begin{tabular}{llrrr}
+\toprule
+World & Regime & Refit $p$ & Best grid $p$ & Refit vs best \\
+\midrule
+geometric 0.1 & stationary & 0.100 & 0.05 & $-0.11\%$ \\
+ & surge & 0.100 & 0.10 & $+0.16\%$ \\
+geometric 0.3 & stationary & 0.300 & 0.30 & $+0.01\%$ \\
+ & surge & 0.300 & 0.20 & $-0.71\%$ \\
+geometric 0.6 & stationary & 0.600 & 0.60 & $-0.03\%$ \\
+ & surge & 0.600 & 0.30 & $-0.57\%$ \\
+deadline 3 & stationary & 0.125 & 0.45 & $-1.08\%$ \\
+ & surge & 0.164 & 0.10 & $-1.00\%$ \\
+two-stage & stationary & 0.129 & 0.30 & $-0.92\%$ \\
+ & surge & 0.165 & 0.10 & $-0.26\%$ \\
+mixture & stationary & 0.269 & 0.20 & $-0.21\%$ \\
+ & surge & 0.218 & 0.10 & $-0.94\%$ \\
+zones & stationary & 0.419 & 0.60 & $+0.21\%$ \\
+ & surge & 0.386 & 0.20 & $-0.53\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{document}

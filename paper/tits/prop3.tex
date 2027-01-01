@@ -1,0 +1,34 @@
+% Draft section for the ITSC rewrite: Proposition 3 (price of look-ahead for riders).
+\subsection{When does look-ahead cost riders?}\label{sec:prop3}
+Consider one planning period in fluid form. Trip classes $k=1,\dots,K$ have arrival rate $\lambda_k$, trip time
+$\tau_k$ (car-minutes per rider) and fare $f_k$; driving costs $\beta$ per minute; capacity is $C<\sum_k\lambda_k\tau_k$
+car-minutes. A look-ahead planner that treats unserved riders as gone solves
+$\max_x \sum_k (f_k-\beta\tau_k)x_k$ s.t.\ $\sum_k\tau_k x_k\le C$, $0\le x_k\le\lambda_k$. Reactive (proportional)
+service sets $x_k=\varphi\lambda_k$ with $\varphi=C/\sum_k\lambda_k\tau_k$. Let $m_k=f_k/\tau_k-\beta$ be the net margin
+per car-minute.
+
+\begin{proposition}[Price of look-ahead]\label{prop:look}
+Assume $m_k>0$ and $\varphi<1$. (a) If $m_k$ is strictly increasing in $\tau_k$, the profit-optimal plan serves the fewest riders among all plans that use
+the full capacity, hence no more than reactive service. For two classes ($\tau_A<\tau_B$, $m_A<m_B$, $C\ge\tau_B\lambda_B$)
+the shortfall is exactly $(1-\varphi)\lambda_B(\tau_B/\tau_A-1)$.
+(b) With a backlog of retention $1-p$ and wait cost $\kappa$ per rider-period, and if an unserved rider is never served later
+(a single-period surrogate, not derived from the multi-period LP), an unserved rider costs $w=\kappa(1-p)/p$, and the plan serves shortest trips first for every pair of classes iff
+$w\ge\max_{\tau_k>\tau_j}(f_k\tau_j-f_j\tau_k)/(\tau_k-\tau_j)$; $\beta$ cancels.
+(c) If $m_k$ is non-increasing in $\tau_k$, some profit-optimal plan serves no fewer riders than reactive service.
+These are sufficient conditions; for non-monotone $m$ either outcome can occur.
+\end{proposition}
+\begin{proof}[Sketch]
+The LP is a fractional knapsack filled in decreasing $m_k$. Moving $\delta$ car-minutes from class $j$ to a longer class
+$k$ changes riders served by $\delta(1/\tau_k-1/\tau_j)<0$, so every capacity-saturating plan is reached from the
+longest-first plan by rider-adding moves; reactive service saturates capacity. (b) and (c) follow from the same exchange
+with value $f_k-\beta\tau_k+w$ and with the order reversed. Full proof and 5{,}000 random checks (no violation; two-class
+formula exact to $10^{-14}$) are in the repository.
+\end{proof}
+
+Margin need not be exactly monotone in $\tau$ on real fares, so we use the sign of the rank correlation $\mathrm{corr}(\tau,m)$ as a one-number proxy; it is not implied by the
+proposition and can mislead when $m$ is far from monotone. Over off-diagonal OD pairs (each pair once, with
+demand-averaged fares and times) it is $+0.19$ on RL4AMOD Brooklyn (2013-style taxi fares) and $+0.14$ on Shenzhen, but $-0.50$ on the
+geographic Brooklyn built from 2024 HVFHV trips, whose fares have a base charge and a falling per-minute rate. We
+registered the resulting prediction, that look-ahead would \emph{not} lose riders on the geographic Brooklyn, before
+running Study~5 (Sec.~\ref{sec:geo}), and then tested the condition directly by changing only the fares (Study~8,
+Sec.~\ref{sec:flip}).
